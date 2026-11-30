@@ -33,10 +33,9 @@ services:
     env_file:
       - .env
     command: >
-      sh -c "python manage.py migrate --noinput &&
-             gunicorn pixifai.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120"
+      command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn pixifai.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120"
     volumes:
-      - media_data:/app/media
+      - ./media:/app/media
       - ./pixifai-4ea9b6136cf4.json:/app/pixifai-4ea9b6136cf4.json:ro
     ports:
       - "${WEB_PORT:-8000}:8000"
@@ -65,7 +64,7 @@ services:
       - .env
     command: celery -A pixifai worker -l info --concurrency=2
     volumes:
-      - media_data:/app/media
+      - ./media:/app/media
       - ./pixifai-4ea9b6136cf4.json:/app/pixifai-4ea9b6136cf4.json:ro
     environment:
       - OMP_NUM_THREADS=1

@@ -101,7 +101,7 @@ def get_cnn_model():
         checkpoint = torch.load(
             str(CNN_WEIGHTS_PATH),
             map_location="cpu",
-            weights_only=True,
+            weights_only=False,
         )
 
         class_names = checkpoint["class_names"]

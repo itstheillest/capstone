@@ -1,180 +1,225 @@
-# PixiFAI — Automated Image Analysis & Forensic Pipeline
+# PixifAI
 
-PixiFAI is a production-ready, containerized image analysis and verification pipeline. Built on Django 6.0, Celery, Redis, and PyTorch/YOLOv8, it provides asynchronous image manipulation detection, metadata auditing, face detection, and object tagging via a JWT-secured REST API documented with Swagger UI.
+PixifAI is an academic prototype for reviewing uploaded images. It combines image-forensic signals, image provenance checks, OCR, face and object detection, reverse-image search, fact-check references, and a rule-based Philippine legal mapping layer.
 
----
+The application is a **decision-support tool**, not proof that an image is authentic or manipulated, a substitute for human review, or legal advice. Results can be incomplete or incorrect. Treat model scores, metadata, matches, and legal mappings as leads for an analyst to review.
 
-## Tech Stack
+## Current capabilities
 
-* **Core Framework**: Django 6.0, Django REST Framework (DRF)
-* **Async Processing & Broker**: Celery, Redis
-* **Database**: PostgreSQL
-* **Machine Learning & Vision**: PyTorch (Custom Forensic CNN), Ultralytics YOLOv8, OpenCV, Pillow
-* **Authentication**: `djangorestframework-simplejwt`
-* **API Documentation**: `drf-spectacular` (OpenAPI 3.0 / Swagger UI)
-* **Cross-Origin Support**: `django-cors-headers`
-* **Infrastructure**: Docker & Docker Compose (WSL2 optimized)
+- Django dashboard with sign-in and account registration.
+- JWT-based REST API with OpenAPI/Swagger documentation.
+- Asynchronous analysis using Celery and Redis, with PostgreSQL storage in Docker Compose.
+- EXIF and image-container metadata extraction, including C2PA manifest inspection and AI-generation markers.
+- OCR of text visible in an image using Tesseract.
+- EfficientNet-B0 AI-versus-real classifier when its checkpoint is available, plus ELA and spectral heuristics.
+- Face detection and YOLO-based object tagging.
+- Reverse-image matching through Google Cloud Vision when configured, with SerpApi Google Lens as a fallback.
+- Fact-check references from Google Fact Check Tools when configured; Google News RSS is used as a keyless fallback. RSS results are labeled as references, not as verdicts.
+- Rule-based legal mapping backed by seeded `LegalProvision` records. Enacted provisions and pending bills are represented separately.
+- Audit records and a fact-check-only retry path when the initial lookup is unavailable.
+- Source-image deletion after processing; analysis records remain in the database.
 
----
+## How processing works
 
-## System Architecture & Pipeline Lifecycle
-
-```
-                     +-------------------------------------------------+
-                     |                 Docker Engine                   |
-                     +------------------------+------------------------+
-                                              |
-                      Port 8000 (HTTP)        |        Port 6379 (Internal)
-               +------------------------------+----------------------------+
-               |                                                           |
-               v                                                           v
-     +--------------------+    Shared Volume    +--------------------+  +------------+
-     |       `web`        | <=================> |      `celery`      |  |  `redis`   |
-     |  (Django 6.0 API)  |    `/app/media`     |  (Async Pipeline)  |  |  (Broker)  |
-     +---------+----------+                     +---------+----------+  +------------+
-               |                                          |
-               +--------------------+---------------------+
-                                    |  Postgres Port 5432 (Internal)
-                                    v
-                            +---------------+
-                            |     `db`      |
-                            | (PostgreSQL)  |
-                            +---------------+
+```mermaid
+flowchart LR
+    Browser --> Web[Django / Gunicorn]
+    Web --> DB[(PostgreSQL)]
+    Web --> Redis[(Redis broker)]
+    Redis --> Worker[Celery worker]
+    Worker --> Services[OCR, EXIF/C2PA, classifier, face/object detection]
+    Services --> Search[Reverse image and fact-check lookups]
+    Services --> Legal[Rule-based legal mapping]
+    Services --> DB
+    Beat[Celery Beat] --> Worker
 ```
 
-### Pipeline Workflow & State Lifecycle
+1. An authenticated user uploads an image to `POST /api/submissions/`.
+2. Django calculates a SHA-256 hash, creates or checks the submission record, and queues analysis.
+3. The Celery worker extracts metadata and text, checks C2PA provenance, runs forensic and visual analysis, and creates tags and a report.
+4. Reverse-image, fact-check, and legal-mapping results are attached when available.
+5. The submission status becomes `completed` or `failed`. After processing, the original upload is removed; the report, OCR text, metadata, audit trail, and references remain in the database.
 
-1. **Submission**: Client uploads an image via `POST /api/submissions/` (`multipart/form-data`).
-2. **Persistence & Queueing**: Django saves the raw file to `/app/media/submissions/`, sets status to `PENDING`, and triggers a Celery background task (`process_submission`).
-3. **Asynchronous Execution**:
-   * **EXIF Stage**: Extracts embedded camera metadata, GPS, and creation dates.
-   * **Face Detection Stage**: Scans for human face boundaries using OpenCV.
-   * **Forensic CNN Stage**: Computes probability scores (0.0 to 1.0) using PyTorch to detect AI generation or digital manipulation.
-   * **Tagging Stage**: Identifies visual entities and object categories via YOLOv8.
-   * **Fact-Check Stage**: Cross-references reverse image match indices and context references.
-4. **Completion**: Results are saved to a `DetectionReport` record linked to the submission, and status is updated to `COMPLETED` (or `FAILED`).
+## Technology
 
----
+- Python 3.12, Django 6, Django REST Framework
+- PostgreSQL 16, Redis 7, Celery 5, Celery Beat
+- PyTorch / TorchVision, EfficientNet-B0, Ultralytics YOLO, OpenCV, Pillow
+- ExifTool, Tesseract OCR, C2PA Python SDK
+- SimpleJWT, drf-spectacular, WhiteNoise, Gunicorn
+- Docker and Docker Compose
 
-## Memory & WSL2 Runtime Optimizations
-
-To prevent `Errno 12` (Out of Memory / Cannot allocate memory) crashes on resource-constrained development environments:
-
-* **Lazy Model Initialization**: ML models (PyTorch CNN and YOLOv8) are loaded strictly on-demand inside service getters during inference—never during Docker container boot or Django initialization.
-* **Worker Concurrency Cap**: Celery runs with `--concurrency=2` to limit parallel RAM allocations.
-* **CPU Thread Regulation**: `OMP_NUM_THREADS=1` is injected across services to prevent unbounded OpenMP/PyTorch thread spawning.
-* **Stateless Server Execution**: Django runs with `--noreload` inside `docker-compose.yml` to prevent auto-reloader process duplicates.
-
----
-
-## Quick Start (Docker Environment)
+## Run locally with Docker Compose
 
 ### Prerequisites
-* [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed with WSL2 backend enabled.
 
-### 1. Environment Setup
+- Docker Desktop with Docker Compose
+- PowerShell on Windows, or a shell that can run Docker Compose
 
-Create a `.env` file in the root project folder:
+### 1. Create local environment settings
 
-
-### 2. Boot Services & Database
-
-Run the following commands in your terminal:
+From the project folder:
 
 ```powershell
-# 1. Build and launch all containers in detached mode
-docker compose up -d
+Copy-Item "env example" ".env"
+```
 
-# 2. Execute database migrations
-docker compose exec web python manage.py migrate
+Edit `.env` and set your own Django secret, PostgreSQL password, and Redis password. For the Docker Compose setup, use:
 
-# 3. Create an administrative account
+```dotenv
+DEBUG=1
+ALLOWED_HOSTS=localhost,127.0.0.1
+USE_POSTGRES=1
+POSTGRES_HOST=db
+CELERY_TASK_ALWAYS_EAGER=0
+C2PA_TRUST_ANCHORS_PATH=/app/config/c2pa_anchors.pem
+```
+
+Docker Compose supplies the database and Redis service settings to the containers. Keep `CELERY_TASK_ALWAYS_EAGER=0` so uploads are processed by the separate worker. Do not use development settings or example passwords on a server reachable by other people. Avoid a literal `$` in Compose-interpolated secret values unless escaped correctly.
+
+External services are optional:
+
+| Setting | Purpose |
+| --- | --- |
+| `SERPAPI_API_KEY` | Google Lens reverse-image search fallback |
+| `FACT_CHECK_API_KEY` | Google Fact Check Tools API |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Container path to a Google Cloud service-account JSON file, if using Google Cloud Vision |
+| `C2PA_TRUST_ANCHORS_PATH` | Trust-anchor PEM file used to validate C2PA signatures |
+
+The Compose file includes a read-only mount for a local Google service-account file. If using Google Cloud Vision, ensure the mount and `GOOGLE_APPLICATION_CREDENTIALS` point to the same container path. Never commit service-account JSON files or API keys. Without a configured image-search provider, reverse-image results may be empty; without the Fact Check API key, PixifAI tries its Google News RSS reference search.
+
+### 2. Build and start the services
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+The `web` container applies database migrations and collects static files during startup. Compose starts PostgreSQL, Redis, the Django/Gunicorn web service, a Celery worker, and Celery Beat.
+
+Create an administrator account:
+
+```powershell
 docker compose exec web python manage.py createsuperuser
 ```
 
-### 3. Verify Container Health
+Populate the legal-reference table before demonstrating legal mappings:
 
 ```powershell
-docker compose ps
-```
-*Ensure `web`, `celery`, `db`, and `redis` containers display `Up` / `running` status.*
-
-Windows + conda only: if you see "OMP: Error #15 ... libiomp5md.dll already initialized":
-    $env:KMP_DUPLICATE_LIB_OK="TRUE"; $env:OMP_NUM_THREADS="1"
-    
-or run through Docker, which usually avoids it.
-
----
-
-## Authentication & API Documentation
-
-* **Interactive Swagger UI**: `http://localhost:8000/api/docs/`
-* **OpenAPI Raw Schema**: `http://localhost:8000/api/schema/`
-
-### Authorization Workflow
-
-1. Send `POST /api/token/` with body `{ "username": "...", "password": "..." }`.
-2. Copy the returned `"access"` token.
-3. In Swagger UI, click **Authorize** at the top right, enter `Bearer <your_access_token>`, and click **Authorize**.
-
----
-
-## Frontend Developer Onboarding Guide
-
-### 1. Auto-Generating TypeScript Interfaces
-
-Sync frontend TypeScript interfaces directly with backend Django models by running:
-
-```bash
-npx openapi-typescript http://localhost:8000/api/schema/ -o src/types/api.ts
+docker compose exec web python manage.py seed_legal_provisions
 ```
 
-### 2. Async Polling Pattern
+Legal references and bill statuses are maintained as project data. Verify them against current authoritative sources before presenting them.
 
-Since forensic evaluation runs asynchronously, frontend applications must poll for status updates:
+Open:
 
-1. Send `POST /api/submissions/` (`multipart/form-data`) containing the image payload.
-2. Store the returned submission `id` (UUID).
-3. Poll `GET /api/submissions/{id}/` every **2 to 3 seconds**.
-4. Stop polling when `status` shifts to `"COMPLETED"` or `"FAILED"`.
+- Dashboard: [http://localhost:8000/](http://localhost:8000/)
+- Sign-in: [http://localhost:8000/signin/](http://localhost:8000/signin/)
+- Admin: [http://localhost:8000/admin/](http://localhost:8000/admin/)
+- Swagger UI: [http://localhost:8000/api/docs/](http://localhost:8000/api/docs/)
+- OpenAPI schema: [http://localhost:8000/api/schema/](http://localhost:8000/api/schema/)
 
-### 3. Key Endpoints Reference
+### Useful Docker commands
 
-| HTTP Method | Endpoint | Description | Content-Type |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/token/` | Obtain JWT access/refresh token pair | `application/json` |
-| `POST` | `/api/token/refresh/` | Refresh expired access token | `application/json` |
-| `GET` | `/api/submissions/` | List all user submissions | N/A |
-| `POST` | `/api/submissions/` | Upload image for analysis | `multipart/form-data` |
-| `GET` | `/api/submissions/{id}/` | Fetch status and full report | N/A |
+```powershell
+docker compose logs -f web
+docker compose logs -f celery
+docker compose logs -f celery-beat
+docker compose down
+```
 
-### 4. Client File Constraints
-* **Allowed Extensions**: `.jpg`, `.jpeg`, `.png`, `.webp`
-* **Maximum File Size**: `10 MB`
+`docker compose down` stops and removes containers while retaining named database and Redis volumes. Adding `-v` removes those volumes and their stored data.
 
----
+## Authentication
 
-## Repository Structure
+The dashboard requires sign-in. Registration is available through `POST /api/accounts/register/` with `username`, `email`, `password`, and `password_confirm`. The token endpoint accepts a username or email:
+
+```http
+POST /api/token/
+Content-Type: application/json
+
+{
+  "username": "analyst@example.org",
+  "password": "your-password"
+}
+```
+
+Use the returned access token in API requests:
+
+```http
+Authorization: Bearer <access-token>
+```
+
+Refresh tokens with `POST /api/token/refresh/`. The API uses authenticated permissions by default; schema/docs, registration, and the legal-provisions listing have public access.
+
+## API overview
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/accounts/register/` | Register an analyst account |
+| `POST` | `/api/token/` | Obtain JWT access and refresh tokens |
+| `POST` | `/api/token/refresh/` | Refresh an access token |
+| `POST` | `/api/token/verify/` | Verify a token |
+| `POST` | `/api/accounts/logout/` | Clear the browser session |
+| `GET`, `POST` | `/api/submissions/` | List submissions or upload an image |
+| `GET` | `/api/submissions/{id}/` | Retrieve submission status and analysis |
+| `POST` | `/api/submissions/{id}/retry-fact-check/` | Retry an unavailable fact-check lookup |
+| `GET` | `/api/legalmap/provisions/` | List seeded legal provisions |
+| `GET` | `/api/legalmap/report/{id}/` | Retrieve a mapped legal-report summary |
+| `GET` | `/api/legalmap/mappings/{id}/` | Retrieve mappings for a report |
+| `GET` | `/api/schema/`, `/api/docs/` | OpenAPI schema and Swagger UI |
+
+Uploads use `multipart/form-data` with an `image` field. A new upload returns a submission UUID; poll its detail endpoint every few seconds until `status` is `completed` or `failed`. Back off when the API returns HTTP 429. A duplicate SHA-256 upload may return the existing analysis instead of creating a new one.
+
+## Data retention and external services
+
+The Celery task deletes the original image after successful processing and after the final failed attempt. The database record and derived information are retained, including OCR text, EXIF fields (which may include GPS coordinates), analysis output, audit events, and external references. The daily cleanup task is a backup for old completed or failed submissions whose files remain.
+
+When enabled, Google Cloud Vision, SerpApi, Google Fact Check Tools, or Google News receive data needed for their respective lookups. Review those providers' policies and your organization's rules before using sensitive images.
+
+## Evaluation and checks
+
+The repository contains a labeled-dataset evaluation utility. With the project dependencies, model checkpoint, and labeled image folder available:
+
+```powershell
+python tools/eval_pixifai.py --root <dataset-folder> --out predictions.csv
+python tools/eval_pixifai.py --root <dataset-folder> --variant jpeg70 --out predictions-jpeg70.csv
+```
+
+The dataset folder should contain `labels.csv` in the format used by `tools/eval_detector.py`, or `ai/` and `real/` subfolders. The JPEG variant can help examine sensitivity to recompression. Report the dataset composition, threshold, and per-class results; do not present one accuracy number as proof of general performance.
+
+For a Django configuration check inside the running web container:
+
+```powershell
+docker compose exec web python manage.py check
+```
+
+## Important limitations and production checklist
+
+- Classifier and heuristic output is fallible and can misclassify real or synthetic images. C2PA can validate a signed provenance claim when a trusted manifest is present; absence of a manifest does not prove an image is authentic.
+- Reverse-image similarity scores are assigned by application logic and are not calibrated probabilities. Fact-check references and RSS articles are contextual sources, not an automatic determination that the uploaded image is false.
+- Legal mappings are static rule-based associations. They are preliminary review cues, not legal advice or a determination that a law was violated.
+- The submission viewset currently uses a global submission queryset and the duplicate-hash lookup is not scoped to the requesting account. Do not use it for private multi-user submissions until object-level ownership checks are added and reviewed.
+- Registration is public by default. Restrict it if accounts should be agency-only.
+- The current CORS setting allows all origins by default. Before deployment, set `CORS_ALLOW_ALL_ORIGINS=False` and configure `CORS_ALLOWED_ORIGINS`.
+- Configure production `SECRET_KEY`, `DEBUG=0`, `ALLOWED_HOSTS`, HTTPS/CSRF settings, database and Redis credentials, and a suitable persistent media/database policy. The Compose setup is a deployment baseline, not a security review.
+- The interface restricts selection to JPEG, PNG, and WebP. Confirm and enforce upload size limits at the server or reverse proxy before accepting uploads from untrusted clients.
+
+## Repository map
 
 ```text
-pixifai/
-├── detection/               # Django application (Pipeline & API)
-│   ├── models.py            # ImageSubmission and DetectionReport models
-│   ├── views.py             # ViewSets with MultiPartParser support
-│   ├── serializers.py       # DRF Serializers with OpenAPI schema hooks
-│   ├── pipeline.py          # Master async pipeline orchestration
-│   └── services/            # Micro-services
-│       ├── exif_service.py      # EXIF metadata extraction
-│       ├── face_service.py      # OpenCV face detection
-│       ├── forensic_service.py  # PyTorch forensic model lazy-loading & inference
-│       ├── vision_service.py    # YOLOv8 object detection & tagging
-│       └── factcheck_service.py # Reference verification logic
-├── model_weights/           # Local storage for .pt / .pth model weights
-├── pixifai/                 # Project configuration directory
-│   ├── settings.py          # REST framework, Celery, & CORS configurations
-│   ├── urls.py              # Central routing & Swagger UI views
-│   └── celery.py            # Celery instance configuration
-├── docker-compose.yml       # Orchestration file
-├── Dockerfile               # Python environment setup
-└── requirements.txt         # Core dependencies
+accounts/                 Account, sign-in, registration, and token views
+detection/                Submission API, models, analysis pipeline, Celery tasks
+detection/services/       OCR, EXIF/C2PA, forensic, face, tagging, search services
+legalmap/                 Legal reference models, API, seed data, mapping rules
+audit/                    Analysis and user-action audit records
+pixifai/                  Django settings, URLs, WSGI/ASGI, Celery app
+templates/                Django-rendered dashboard and sign-in pages
+model_weights/            Local classifier and face-detector checkpoints
+config/                   C2PA trust-anchor bundle
+tools/                    Dataset preparation and classifier evaluation utilities
+docker-compose.yml        Web, worker, beat, PostgreSQL, and Redis services
+Dockerfile                Python runtime and system tools
+requirements.txt          Python dependencies
+env example               Safe template for local environment settings
 ```

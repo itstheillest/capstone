@@ -925,9 +925,11 @@
       const gpsCoordsEl = document.getElementById('res-gps-coords');
       const rawExifSummaryEl = document.getElementById('res-raw-exif-summary');
       const rawExifPreEl = document.getElementById('res-raw-exif-pre');
-      const c2pa = exif?.c2pa && typeof exif.c2pa === 'object'
-        ? exif.c2pa
+      const c2paResult = exif?.c2pa ?? exif?.raw_exif?.['PixifAI:C2PA'];
+      const c2pa = c2paResult && typeof c2paResult === 'object'
+        ? c2paResult
         : {};
+
       const c2paStatusEl = document.getElementById('res-c2pa-status');
       const c2paValidationEl = document.getElementById('res-c2pa-validation');
       const c2paReasonEl = document.getElementById('res-c2pa-reason');

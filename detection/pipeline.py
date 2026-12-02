@@ -1,6 +1,6 @@
 """
 Orchestrates the full detection pipeline for one ImageSubmission:
-EXIF check -> Face detection -> Forensic analysis -> Tagging -> Report & Legal mapping -> Fact check & Reverse search -> Status update.
+EXIF check -> Face detection -> Forensic analysis -> Tagging -> Report & Legal mapping -> OCR & Reverse search -> Status update.
 
 Each step writes its own AuditLog entry. Any failure marks the submission
 FAILED with the error logged.
@@ -224,12 +224,10 @@ def process_submission(submission_id: str, actor=None) -> ImageSubmission:
         )
 
         # --- 6. Fact Checking & Reverse Search Layer ---
-        context_query = (ocr_result.get("text") or "").strip()
-        process_fact_checking_layer(
+        process_image_source_layer(
             submission=submission,
             report=report,
             image_path=image_path,
-            context_query=context_query,
             actor=actor,
         )
 
@@ -260,16 +258,13 @@ def process_submission(submission_id: str, actor=None) -> ImageSubmission:
     return submission
 
 
-def process_fact_checking_layer(
+def process_image_source_layer(
     submission: ImageSubmission,
     report=None,
     image_path: str = "",
-    context_query: str = "",
     actor=None,
 ):
-    """
-    Executes Reverse Search and Fact-Check Lookup, saving results idempotently to DB.
-    """
+    """Run reverse-image matching; fact-check lookup is user-triggered after OCR review."""
     # 1. Reverse Image Search
     ReverseImageMatch.objects.filter(submission=submission).delete()
     matches = FactCheckService.perform_reverse_image_search(image_path)
@@ -301,25 +296,15 @@ def process_fact_checking_layer(
         actor,
     )
 
-    # 2. Fact Check Lookup: OCR text only; skip if OCR found no readable text.
-    search_query = (context_query or "").strip()
-    lookup = {"status": "not_searched", "references": []}
-
-    if search_query:
-        lookup = FactCheckService.query_fact_check_tools(search_query)
-
-    if lookup["status"] in {"found", "no_results", "not_searched"}:
-        _replace_fact_check_references(submission, lookup["references"])
-
-    # 3. Log Audit Action
+    # OCR is shown to the user as an editable draft. Do not send noisy OCR text
+    # to the claim-review API automatically.
     action_type = getattr(AuditLog.ActionType, "FACT_CHECK", "FACT_CHECK")
     _log(
         submission,
         action_type,
         {
-            "matches_found": len(matches),
-            "fact_checks_found": len(lookup["references"]),
-            "fact_check_status": lookup["status"],
+            "fact_checks_found": submission.fact_check_references.count(),
+            "fact_check_status": "not_searched",
         },
         actor,
     )
@@ -349,10 +334,10 @@ def _replace_fact_check_references(submission, references):
         ])
 
 
-def retry_fact_check_lookup(submission_id: str) -> str:
-    """Retry only the fact-check lookup using the saved OCR text."""
+def retry_fact_check_lookup(submission_id: str, query_text: str | None = None) -> str:
+    """Run only the claim-review lookup for user-reviewed text or saved OCR."""
     submission = ImageSubmission.objects.get(pk=submission_id)
-    query_text = submission.extracted_text.strip()
+    query_text = (query_text if query_text is not None else submission.extracted_text).strip()
 
     if not query_text:
         lookup = {"status": "not_searched", "references": []}
@@ -372,7 +357,7 @@ def retry_fact_check_lookup(submission_id: str) -> str:
                 "matches_found": submission.reverse_matches.count(),
                 "fact_checks_found": len(lookup["references"]),
                 "fact_check_status": lookup["status"],
-                "retry": True,
+                "claim_query": query_text[:500],
             },
         )
 

@@ -1,6 +1,6 @@
 """
 External Verification: Reverse Image Search (via vision_service) and
-Google Fact Check Tools API with live keyless Google News RSS fallback.
+Google Fact Check Tools API for user-reviewed claim text.
 """
 
 from datetime import date, datetime
@@ -10,24 +10,11 @@ import time
 import os
 import re
 from urllib.parse import urlparse
-import xml.etree.ElementTree as ET
 import requests
 from django.conf import settings
 from detection.services.vision_service import vision_service, VisionService
 
 logger = logging.getLogger(__name__)
-
-_QUERY_STOPWORDS = frozenset({
-    "and", "the", "for", "with", "from", "that", "this", "no", "not",
-    "detected", "requires", "human", "review", "likely", "authentic",
-    "media", "none", "image",
-})
-
-_FACT_CHECK_SITES = (
-    "site:verafiles.org OR site:rappler.com OR site:factcheck.afp.com "
-    "OR site:politifact.com OR site:snopes.com OR site:factcheck.org"
-)
-
 
 def _extract_domain(url: str) -> str:
     try:
@@ -51,9 +38,9 @@ def _parse_review_date(raw_date: str | None) -> date | None:
 
 
 def _sanitize_search_query(query_text: str) -> str:
-    tokens = re.findall(r"[A-Za-z0-9]{2,}", query_text or "")
-    filtered = [token for token in tokens if token.lower() not in _QUERY_STOPWORDS]
-    return " ".join(filtered[:5])
+    # The user can edit OCR before submitting. Preserve the actual claim wording
+    # (including Tagalog) instead of reducing it to the first five English-like tokens.
+    return re.sub(r"\s+", " ", query_text or "").strip()[:500]
 
 
 class FactCheckService:
@@ -131,67 +118,6 @@ class FactCheckService:
         return results
 
     @staticmethod
-    def _query_google_news_rss(clean_query: str) -> list[dict]:
-        """
-        Live keyless fallback querying Google News RSS for verified fact-check articles.
-        Assigns neutral 'Reference' rating so mapping_service does not falsely treat
-        contextual articles as debunked claims.
-        """
-        rss_url = "https://news.google.com/rss/search"
-        queries = [
-            f'{clean_query} ("fact check" OR {_FACT_CHECK_SITES})',
-            f'{clean_query} "fact check"',
-        ]
-
-        for rss_query in queries:
-            try:
-                resp = requests.get(
-                    rss_url,
-                    params={"q": rss_query, "hl": "en-PH", "gl": "PH", "ceid": "PH:en"},
-                    headers={"User-Agent": "PixifAI/1.0"},
-                    timeout=6,
-                )
-                if resp.status_code != 200 or not resp.content:
-                    continue
-
-                root = ET.fromstring(resp.content)
-                items = root.findall("./channel/item")[:5]
-                if not items:
-                    continue
-
-                references = []
-                for item in items:
-                    raw_title = (item.findtext("title") or "").strip()
-                    link = (item.findtext("link") or "").strip()
-                    pub_date = _parse_review_date(item.findtext("pubDate"))
-                    source_el = item.find("source")
-                    publisher = (source_el.text or "").strip() if source_el is not None else ""
-
-                    if not raw_title or not link:
-                        continue
-
-                    headline = raw_title
-                    if publisher and headline.endswith(f" - {publisher}"):
-                        headline = headline[: -(len(publisher) + 3)].strip()
-
-                    references.append({
-                        "claim_text": headline,
-                        "claimant": "Web Intelligence (Google News RSS)",
-                        "publisher_name": publisher or "Fact-Check News",
-                        "publisher_url": link,
-                        "rating": "Reference",
-                        "review_date": pub_date,
-                    })
-
-                if references:
-                    return references
-            except Exception as exc:
-                logger.warning("Keyless Google News RSS lookup failed (%s).", exc)
-                break
-
-        return []
-
-    @staticmethod
     def query_fact_check_tools(query_text: str) -> dict:
         api_key = (
             getattr(settings, "FACT_CHECK_API_KEY", None)
@@ -214,7 +140,6 @@ class FactCheckService:
         params = {
             "query": clean_query,
             "key": api_key,
-            "languageCode": "en",
             "pageSize": 5,
         }
 

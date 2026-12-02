@@ -48,9 +48,9 @@ def cleanup_old_media_files(max_age_seconds=86400):
 
 
 @shared_task
-def retry_fact_check_task(submission_id: str):
+def retry_fact_check_task(submission_id: str, query_text: str | None = None):
     try:
-        return retry_fact_check_lookup(submission_id)
+        return retry_fact_check_lookup(submission_id, query_text=query_text)
     except Exception:
         logger.exception(
             "Fact-check-only retry failed for submission %s.",
@@ -64,7 +64,7 @@ def retry_fact_check_task(submission_id: str):
                 details={
                     "fact_check_status": "unavailable",
                     "fact_checks_found": submission.fact_check_references.count(),
-                    "retry": True,
+                    "claim_query": (query_text or "")[:500],
                     "error": "Unexpected retry failure",
                 },
             )

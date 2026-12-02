@@ -332,8 +332,6 @@ def _replace_fact_check_references(submission, references):
         publisher_url = reference.get("publisher_url", "")
         if publisher_url.startswith(("https://", "http://")):
             unique_references[(publisher_url, reference.get("claim_text", ""))] = reference
-
-    rating=(reference.get("rating") or "Unrated").strip()[:100],
     
     with transaction.atomic():
         FactCheckReference.objects.filter(submission=submission).delete()
@@ -344,7 +342,7 @@ def _replace_fact_check_references(submission, references):
                 claimant=reference.get("claimant", ""),
                 publisher_name=reference.get("publisher_name", "Unknown"),
                 publisher_url=reference["publisher_url"],
-                rating=reference.get("rating", "Unrated"),
+                rating=(reference.get("rating") or "Unrated").strip()[:100],
                 review_date=reference.get("review_date") or timezone.now().date(),
             )
             for reference in unique_references.values()

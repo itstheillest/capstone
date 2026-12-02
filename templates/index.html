@@ -1248,7 +1248,7 @@
           `${API_BASE}/submissions/${submissionId}/retry-fact-check/`,
           {
             method: 'POST',
-            headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+            headers: { ...authHeaders(true), 'Content-Type': 'application/json' },
             body: JSON.stringify({ claim_text: claimText })
           }
         );

@@ -112,6 +112,12 @@
           </div>
 
           <p class="text-[11px] text-zinc-500 font-medium tracking-tight">Supported Formats: PNG, JPG, WEBP</p>
+          <p
+            id="upload-error"
+            class="hidden w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+            role="alert"
+            aria-live="polite"
+          ></p>
 
           <!-- Browse Files Button -->
           <button id="browse-btn" type="button" class="w-full py-2.5 bg-[#18181b] hover:bg-black text-white text-xs font-medium rounded-lg transition shadow-sm">
@@ -409,6 +415,31 @@
     const mockFrame = document.getElementById('mock-file-frame');
     const dropZone = document.getElementById('drop-zone');
     const chosenFileLabel = document.getElementById('chosen-file-label');
+    const uploadError = document.getElementById('upload-error');
+
+    const ALLOWED_IMAGE_TYPES = new Set([
+      'image/png',
+      'image/jpeg',
+      'image/webp',
+    ]);
+
+    const ALLOWED_IMAGE_EXTENSION = /\.(png|jpe?g|webp)$/i;
+
+    function isSupportedImageFile(file) {
+      // Some browsers leave file.type empty, so fall back to the filename extension.
+      return ALLOWED_IMAGE_TYPES.has((file.type || '').toLowerCase())
+        || ALLOWED_IMAGE_EXTENSION.test(file.name);
+    }
+
+    function showUploadError(message) {
+      uploadError.textContent = message;
+      uploadError.classList.remove('hidden');
+    }
+
+    function clearUploadError() {
+      uploadError.textContent = '';
+      uploadError.classList.add('hidden');
+    }
 
     function releaseActivePreview() {
       if (activePreviewUrl) {
@@ -596,6 +627,14 @@
     }
 
     async function handleUpload(file) {
+      if (!isSupportedImageFile(file)) {
+        showUploadError('Please choose an image in PNG, JPG, or WEBP format.');
+        fileInput.value = '';
+        return;
+      }
+
+      clearUploadError();
+
       if (activePollTimer) {
         clearInterval(activePollTimer);
         activePollTimer = null;
@@ -648,7 +687,18 @@
         }
 
         if (!res.ok) {
-          appendLog(`[ERROR] Upload rejected: ${JSON.stringify(data)}`);
+          const message = data.error || data.detail || 'The upload was rejected. Please check the file and try again.';
+
+          document.getElementById('processing-panel').classList.add('hidden');
+          document.getElementById('results-panel').classList.add('hidden');
+          document.getElementById('upload-panel').classList.remove('hidden');
+
+          releaseActivePreview();
+          document.getElementById('proc-preview-img').removeAttribute('src');
+          fileInput.value = '';
+          chosenFileLabel.innerText = 'No file chosen';
+
+          showUploadError(message);
           return;
         }
 
@@ -669,8 +719,18 @@
         setPipelineProgress(45, 'Running pipeline modules... 45%');
         appendLog('[INFO] Polling pipeline status...');
         pollStatus(data.id);
+
       } catch (err) {
-        appendLog(`[ERROR] Network/Server exception: ${err.message}`);
+        document.getElementById('processing-panel').classList.add('hidden');
+        document.getElementById('results-panel').classList.add('hidden');
+        document.getElementById('upload-panel').classList.remove('hidden');
+
+        releaseActivePreview();
+        document.getElementById('proc-preview-img').removeAttribute('src');
+        fileInput.value = '';
+        chosenFileLabel.innerText = 'No file chosen';
+
+        showUploadError('PixifAI could not complete the upload. Check your connection and try again.');
       }
     }
 

@@ -224,7 +224,7 @@ def process_submission(submission_id: str, actor=None) -> ImageSubmission:
         )
 
         # --- 6. Fact Checking & Reverse Search Layer ---
-        context_query = ocr_result["text"] or " ".join(t["tag_label"] for t in tags) if tags else ocr_result["text"]
+        context_query = (ocr_result.get("text") or "").strip()
         process_fact_checking_layer(
             submission=submission,
             report=report,
@@ -301,11 +301,11 @@ def process_fact_checking_layer(
         actor,
     )
 
-    # 2. Fact Check Lookup
-    search_query = context_query
+    # 2. Fact Check Lookup: OCR text only; skip if OCR found no readable text.
+    search_query = (context_query or "").strip()
     lookup = {"status": "not_searched", "references": []}
 
-    if search_query and search_query.strip():
+    if search_query:
         lookup = FactCheckService.query_fact_check_tools(search_query)
 
     if lookup["status"] in {"found", "no_results"}:

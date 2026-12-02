@@ -11,6 +11,8 @@ from .models import ImageSubmission
 from .serializers import ImageSubmissionSerializer
 from .tasks import process_submission_task, retry_fact_check_task
 
+from PIL import Image, UnidentifiedImageError
+
 
 class ImageSubmissionViewSet(viewsets.ModelViewSet):
     queryset = (
@@ -44,6 +46,34 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
         if not uploaded_file:
             return Response({"error": "No image file provided."}, status=status.HTTP_400_BAD_REQUEST)
 
+        allowed_formats = {"PNG", "JPEG", "WEBP"}
+
+        try:
+            uploaded_file.seek(0)
+            with Image.open(uploaded_file) as image:
+                if image.format not in allowed_formats:
+                    return Response(
+                        {
+                            "error": (
+                                "Unsupported image format. "
+                                "Please upload a PNG, JPG, or WEBP image."
+                            )
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                image.verify()
+
+            # Image.verify() reads the file; reset it before hashing and saving.
+            uploaded_file.seek(0)
+
+        except (UnidentifiedImageError, OSError, ValueError):
+            uploaded_file.seek(0)
+            return Response(
+                {"error": "The uploaded file is not a valid image."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )   
+            
         hasher = hashlib.sha256()
         for chunk in uploaded_file.chunks():
             hasher.update(chunk)

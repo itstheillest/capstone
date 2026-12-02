@@ -363,27 +363,27 @@
                 <h3 class="text-sm font-bold text-zinc-900">Image Matches & Source References</h3>
                 <span id="res-web-count" class="text-[11px] font-mono text-zinc-500">0 image matches</span>
               </div>
-              <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 space-y-1">
-                <h4 class="text-xs font-semibold text-zinc-800">Claim text to check (editable OCR draft)</h4>
-                <p id="ocr-status" class="text-xs text-zinc-600"></p>
-                <textarea id="fact-check-query" maxlength="500" rows="4"
-                  class="w-full rounded-md border border-zinc-300 bg-white p-2 text-xs text-zinc-800 focus:border-zinc-500 focus:outline-none"
-                  placeholder="Correct the OCR text or enter the specific claim you want to check."></textarea>
-                <p class="text-[11px] text-zinc-500">Review and shorten the text to the specific claim. Image matches do not verify whether a claim is true.</p>
-              </div>
               <div id="res-web-matches" class="space-y-2 text-xs"></div>
-              <div class="space-y-2 pt-2 border-t border-zinc-100">
-                <h4 class="text-xs font-semibold text-zinc-800">Published Fact-Checks</h4>
-                <div id="res-fact-checks" class="space-y-2 text-xs"></div>
-              </div>
 
-              <button
-                id="run-fact-check-btn"
-                type="button"
-                class="rounded-lg border border-zinc-300 px-3 py-2 text-xs hover:bg-zinc-50 disabled:opacity-50"
-              >
-                Search published fact-checks
-              </button>
+              <div class="space-y-3 pt-4 border-t border-zinc-200">
+                <h4 class="text-xs font-semibold text-zinc-800">Published Fact-Checks</h4>
+                <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 space-y-1">
+                  <h5 class="text-xs font-semibold text-zinc-800">Claim text to check (editable OCR draft)</h5>
+                  <p id="ocr-status" class="text-xs text-zinc-600"></p>
+                  <textarea id="fact-check-query" maxlength="500" rows="4"
+                    class="w-full rounded-md border border-zinc-300 bg-white p-2 text-xs text-zinc-800 focus:border-zinc-500 focus:outline-none"
+                    placeholder="Correct the OCR text or enter the specific claim you want to check."></textarea>
+                  <p class="text-[11px] text-zinc-500">Review and shorten the text to the specific claim. Image matches do not verify whether a claim is true.</p>
+                </div>
+                <div id="res-fact-checks" class="space-y-2 text-xs"></div>
+                <button
+                  id="run-fact-check-btn"
+                  type="button"
+                  class="rounded-lg border border-zinc-300 px-3 py-2 text-xs hover:bg-zinc-50 disabled:opacity-50"
+                >
+                  Search published fact-checks
+                </button>
+              </div>
             </div>
 
           </div>

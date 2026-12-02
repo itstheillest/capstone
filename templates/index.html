@@ -260,7 +260,7 @@
             </div>
 
             <!-- C2PA Content Credentials / signed provenance result -->
-            <section class="border border-zinc-200 rounded-xl p-4 bg-white space-y-2" aria-labelledby="res-c2pa-heading">
+            <section id="res-c2pa-card" class="border border-zinc-200 rounded-xl p-4 bg-white space-y-2 transition-colors duration-200" aria-labelledby="res-c2pa-heading">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 id="res-c2pa-heading" class="text-xs font-bold text-zinc-900">C2PA Content Credentials</h3>
                 <span id="res-c2pa-status" class="text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold">Not checked</span>
@@ -306,7 +306,7 @@
 
             <!-- Separate model assessments from the Tagging Layer interpretation. -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <section class="border border-zinc-200 bg-white rounded-2xl p-5 space-y-3" aria-labelledby="res-efficientnet-heading">
+              <section id="res-efficientnet-card" class="border border-zinc-200 bg-white rounded-2xl p-5 space-y-3 transition-colors duration-200" aria-labelledby="res-efficientnet-heading">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <h2 id="res-efficientnet-heading" class="text-sm font-bold text-zinc-900">EfficientNet Assessment</h2>
                   <span class="text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-600 font-semibold uppercase">Model output</span>
@@ -317,7 +317,7 @@
                 <p class="text-[11px] text-zinc-500">Automated estimate only; this is not proof that an image is authentic or manipulated.</p>
               </section>
 
-              <section class="border border-zinc-200 bg-white rounded-2xl p-5 space-y-3" aria-labelledby="res-teachable-heading">
+              <section id="res-teachable-card" class="border border-zinc-200 bg-white rounded-2xl p-5 space-y-3 transition-colors duration-200" aria-labelledby="res-teachable-heading">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <h2 id="res-teachable-heading" class="text-sm font-bold text-zinc-900">Teachable Machine Assessment</h2>
                   <span class="text-[10px] px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold uppercase">Experimental</span>
@@ -477,6 +477,16 @@
         URL.revokeObjectURL(activePreviewUrl);
         activePreviewUrl = null;
       }
+    }
+
+    function setAiGeneratedCardHighlight(cardId, isAiGenerated) {
+      const card = document.getElementById(cardId);
+      if (!card) return;
+
+      card.classList.toggle('border-red-300', isAiGenerated);
+      card.classList.toggle('bg-red-50', isAiGenerated);
+      card.classList.toggle('border-zinc-200', !isAiGenerated);
+      card.classList.toggle('bg-white', !isAiGenerated);
     }
 
     function escapeHtml(value) {
@@ -951,7 +961,7 @@
         c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold';
       } else if (c2paStatus === 'validation_error') {
         c2paStatusEl.textContent = 'Validation unavailable';
-        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-700 font-semibold';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold';
       } else if (c2paStatus === 'none') {
         const reason = String(c2pa.reason || '').toLowerCase();
         if (reason.includes('no c2pa manifest')) {
@@ -965,6 +975,12 @@
       } else {
         c2paStatusEl.textContent = 'Not checked';
         c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold';
+      }
+      const c2paHasAiClaim = ['verified_ai', 'unverified_ai_marker']
+        .includes(c2paStatus);
+      setAiGeneratedCardHighlight('res-c2pa-card', c2paHasAiClaim);
+      if (c2paHasAiClaim) {
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-red-200 bg-red-100 text-red-800 font-semibold';
       }
 
       if (!exif) {
@@ -1062,6 +1078,10 @@
           ? `Active forensic engine: ${forensic.model_name} (${forensic.model_version || 'version unavailable'}); this is not an EfficientNet result.`
           : 'EfficientNet result has not been recorded.';
       }
+      setAiGeneratedCardHighlight(
+        'res-efficientnet-card',
+        hasEfficientNetResult && efficientNetVerdict === 'manipulated',
+      );
 
       reviewStatusEl.innerText = report ? formatReviewStatus(report.review_status) : 'Pending Report';
       reportTsEl.innerText = report && report.generated_at ? `Report: ${formatTimestamp(report.generated_at)}` : '';
@@ -1134,6 +1154,10 @@
         : /ai|synthetic|generated/.test(teachableLabel)
           ? 'ai_generated'
           : null;
+      setAiGeneratedCardHighlight(
+        'res-teachable-card',
+        experimentalModel.available && teachableCategory === 'ai_generated',
+      );
       const efficientNetCategory = efficientNetVerdict === 'authentic'
         ? 'real'
         : efficientNetVerdict === 'manipulated'

@@ -207,9 +207,8 @@ class FactCheckService:
             return {"status": "not_searched", "references": []}
         
         if not api_key:
-            logger.info("FACT_CHECK_API_KEY unset; running live keyless web fact-check fallback.")
-            references = FactCheckService._query_google_news_rss(clean_query)
-            return {"status": "found" if references else "no_results", "references": references}
+            logger.warning("Fact-check lookup unavailable: API key is not configured.")
+            return {"status": "unavailable", "references": []}
 
         url = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
         params = {
@@ -237,8 +236,7 @@ class FactCheckService:
                     "Fact-check lookup failed after retries (%s).",
                     type(exc).__name__,
                 )
-                references = FactCheckService._query_google_news_rss(clean_query)
-                return {"status": "found" if references else "unavailable", "references": references}
+                return {"status": "unavailable", "references": []}
 
             if response.status_code in retryable_statuses:
                 if attempt < len(retry_delays):
@@ -252,8 +250,7 @@ class FactCheckService:
                     "Google Fact Check API still returned HTTP %s after retries.",
                     response.status_code,
                 )
-                references = FactCheckService._query_google_news_rss(clean_query)
-                return {"status": "found" if references else "unavailable", "references": references}
+                return {"status": "unavailable", "references": []}
 
             if response.status_code != 200:
                 # Don't log the request URL: it contains the API key.
@@ -261,8 +258,7 @@ class FactCheckService:
                     "Google Fact Check API returned HTTP %s.",
                     response.status_code,
                 )
-                references = FactCheckService._query_google_news_rss(clean_query)
-                return {"status": "found" if references else "unavailable", "references": references}
+                return {"status": "unavailable", "references": []}
 
             try:
                 data = response.json()
@@ -288,8 +284,6 @@ class FactCheckService:
                         "review_date": _parse_review_date(review.get("reviewDate")),
                     })
 
-            if not references:
-                references = FactCheckService._query_google_news_rss(clean_query)
             return {
                 "status": "found" if references else "no_results",
                 "references": references[:5],

@@ -1145,7 +1145,8 @@
         data.extracted_text || 'No text was extracted from this image.';
 
       const matches = Array.isArray(data.reverse_matches) ? data.reverse_matches : [];
-      const factChecks = Array.isArray(data.fact_check_references) ? data.fact_check_references : [];
+      const factChecks = (Array.isArray(data.fact_check_references) ? data.fact_check_references : [])
+        .filter(fc => fc.claimant !== 'Web Intelligence (Google News RSS)');
       const webMatchesEl = document.getElementById('res-web-matches');
       const factChecksEl = document.getElementById('res-fact-checks');
       document.getElementById('res-web-count').innerText = `${matches.length} web match${matches.length === 1 ? '' : 'es'} · ${factChecks.length} fact-check${factChecks.length === 1 ? '' : 's'}`;

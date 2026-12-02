@@ -308,7 +308,7 @@ def process_fact_checking_layer(
     if search_query:
         lookup = FactCheckService.query_fact_check_tools(search_query)
 
-    if lookup["status"] in {"found", "no_results"}:
+    if lookup["status"] in {"found", "no_results", "not_searched"}:
         _replace_fact_check_references(submission, lookup["references"])
 
     # 3. Log Audit Action

@@ -52,9 +52,7 @@ def _parse_review_date(raw_date: str | None) -> date | None:
 
 def _sanitize_search_query(query_text: str) -> str:
     tokens = re.findall(r"[A-Za-z0-9]{2,}", query_text or "")
-    filtered = [t for t in tokens if t.lower() not in _QUERY_STOPWORDS]
-    if not filtered:
-        return "synthetic media deepfake"
+    filtered = [token for token in tokens if token.lower() not in _QUERY_STOPWORDS]
     return " ".join(filtered[:5])
 
 
@@ -204,6 +202,9 @@ class FactCheckService:
             return {"status": "not_searched", "references": []}
 
         clean_query = _sanitize_search_query(query_text)
+        if not clean_query:
+            return {"status": "not_searched", "references": []}
+        
         if not api_key:
             logger.info("FACT_CHECK_API_KEY unset; running live keyless web fact-check fallback.")
             references = FactCheckService._query_google_news_rss(clean_query)

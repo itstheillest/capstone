@@ -9,20 +9,13 @@ logger = logging.getLogger(__name__)
 MIN_WORD_CONFIDENCE = 40
 
 
-def extract_text(image_path: str) -> dict:
-    try:
-        data = pytesseract.image_to_data(
-            Image.open(image_path),
-            lang="eng",
-            output_type=Output.DICT,
-        )
-    except pytesseract.TesseractNotFoundError:
-        logger.warning("OCR unavailable: Tesseract executable was not found.")
-        return {"status": "unavailable", "text": "", "confidence": None}
-    except (OSError, pytesseract.TesseractError):
-        logger.exception("OCR failed to process the uploaded image.")
-        return {"status": "unavailable", "text": "", "confidence": None}
-
+def _extract_candidate(image, psm: int) -> dict:
+    data = pytesseract.image_to_data(
+        image,
+        lang="tgl+eng",
+        config=f"--psm {psm}",
+        output_type=Output.DICT,
+    )
     words = []
     confidences = []
 
@@ -38,15 +31,42 @@ def extract_text(image_path: str) -> dict:
             words.append(word)
             confidences.append(confidence)
 
-    text = " ".join(words).strip()
-    average_confidence = (
-        sum(confidences) / len(confidences) / 100
-        if confidences
-        else None
+    return {
+        "text": " ".join(words).strip(),
+        "confidence": (
+            sum(confidences) / len(confidences) / 100
+            if confidences
+            else None
+        ),
+    }
+
+
+def extract_text(image_path: str) -> dict:
+    try:
+        with Image.open(image_path) as image:
+            candidates = [
+                _extract_candidate(image, psm=11),
+                _extract_candidate(image, psm=6),
+            ]
+    except pytesseract.TesseractNotFoundError:
+        logger.warning("OCR unavailable: Tesseract executable was not found.")
+        return {"status": "unavailable", "text": "", "confidence": None}
+    except (OSError, pytesseract.TesseractError):
+        logger.exception("OCR failed to process the uploaded image.")
+        return {"status": "unavailable", "text": "", "confidence": None}
+
+    best_candidate = max(
+        candidates,
+        key=lambda candidate: (
+            candidate["confidence"]
+            if candidate["confidence"] is not None
+            else -1
+        ),
     )
+    text = best_candidate["text"]
 
     return {
         "status": "text_found" if text else "no_text",
         "text": text[:4000],
-        "confidence": average_confidence,
+        "confidence": best_candidate["confidence"],
     }

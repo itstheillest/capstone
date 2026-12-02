@@ -127,6 +127,7 @@ class ImageSubmissionSerializer(serializers.ModelSerializer):
     reverse_matches = ReverseImageMatchSerializer(many=True, read_only=True)
     fact_check_references = FactCheckReferenceSerializer(many=True, read_only=True)
     fact_check_status = serializers.SerializerMethodField()
+    fact_check_query = serializers.SerializerMethodField()
     experimental_classifier = serializers.SerializerMethodField()
 
     class Meta:
@@ -149,6 +150,7 @@ class ImageSubmissionSerializer(serializers.ModelSerializer):
             "reverse_matches",
             "fact_check_references",
             "fact_check_status",
+            "fact_check_query",
             "ocr_status",
             "extracted_text",
             "ocr_confidence",
@@ -249,3 +251,7 @@ class ImageSubmissionSerializer(serializers.ModelSerializer):
         if not log:
             return "pending"
         return (log.details or {}).get("fact_check_status", "unavailable")
+
+    def get_fact_check_query(self, obj):
+        log = obj.audit_logs.filter(action_type="fact_check").first()
+        return (log.details or {}).get("claim_query", "") if log else ""

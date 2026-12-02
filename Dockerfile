@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y \
     tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
+ADD https://raw.githubusercontent.com/tesseract-ocr/tessdata/main/tgl.traineddata /usr/share/tesseract-ocr/5/tessdata/tgl.traineddata
 COPY requirements.txt .
 
 RUN --mount=type=cache,target=/root/.cache/pip \

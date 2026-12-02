@@ -1,6 +1,6 @@
 import hashlib
 from rest_framework import serializers, status, viewsets
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -10,6 +10,8 @@ from audit.models import AuditLog
 from .models import ImageSubmission
 from .serializers import ImageSubmissionSerializer
 from .tasks import process_submission_task, retry_fact_check_task
+
+from PIL import Image, UnidentifiedImageError
 
 
 class ImageSubmissionViewSet(viewsets.ModelViewSet):
@@ -26,7 +28,7 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
         .order_by("-submitted_at")
     )
     serializer_class = ImageSubmissionSerializer
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     @extend_schema(
         request={
@@ -44,6 +46,34 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
         if not uploaded_file:
             return Response({"error": "No image file provided."}, status=status.HTTP_400_BAD_REQUEST)
 
+        allowed_formats = {"PNG", "JPEG", "WEBP"}
+
+        try:
+            uploaded_file.seek(0)
+            with Image.open(uploaded_file) as image:
+                if image.format not in allowed_formats:
+                    return Response(
+                        {
+                            "error": (
+                                "Unsupported image format. "
+                                "Please upload a PNG, JPG, or WEBP image."
+                            )
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                image.verify()
+
+            # Image.verify() reads the file; reset it before hashing and saving.
+            uploaded_file.seek(0)
+
+        except (UnidentifiedImageError, OSError, ValueError):
+            uploaded_file.seek(0)
+            return Response(
+                {"error": "The uploaded file is not a valid image."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )   
+            
         hasher = hashlib.sha256()
         for chunk in uploaded_file.chunks():
             hasher.update(chunk)
@@ -111,9 +141,21 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        if not submission.extracted_text.strip():
+        claim_text = request.data.get("claim_text", submission.extracted_text)
+        if not isinstance(claim_text, str):
             return Response(
-                {"detail": "This submission has no OCR text to search."},
+                {"detail": "Claim text must be plain text."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        claim_text = claim_text.strip()
+        if not claim_text:
+            return Response(
+                {"detail": "Enter or correct claim text before searching."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(claim_text) > 500:
+            return Response(
+                {"detail": "Claim text must be 500 characters or fewer."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -134,17 +176,6 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_409_CONFLICT,
                 )
 
-            if latest_status != "unavailable":
-                return Response(
-                    {
-                        "detail": (
-                            "Retry is available only when the latest "
-                            "fact-check lookup is unavailable."
-                        )
-                    },
-                    status=status.HTTP_409_CONFLICT,
-                )
-
             AuditLog.objects.create(
                 submission=submission,
                 actor=request.user if request.user.is_authenticated else None,
@@ -152,12 +183,12 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
                 details={
                     "fact_check_status": "pending",
                     "fact_checks_found": 0,
-                    "retry": True,
+                    "claim_query": claim_text,
                 },
             )
 
             transaction.on_commit(
-                lambda: retry_fact_check_task.delay(str(submission.id))
+                lambda: retry_fact_check_task.delay(str(submission.id), claim_text)
             )
 
         return Response(

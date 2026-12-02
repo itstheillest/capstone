@@ -2,7 +2,6 @@ import hashlib
 import io
 import tempfile
 import os
-from unittest.mock import patch
 
 from PIL import Image
 from django.core.management import call_command
@@ -45,8 +44,7 @@ class ImageSubmissionAPITests(APITestCase):
             content_type="image/jpeg",
         )
 
-    @patch("detection.services.factcheck_service.FactCheckService._query_google_news_rss", return_value=[])
-    def test_upload_image_success(self, _mock_rss):
+    def test_upload_image_success(self):
         response = self.client.post("/api/submissions/", {"image": self.test_image}, format="multipart")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -103,8 +101,7 @@ class PipelineIntegrationTests(APITestCase):
                 os.remove(path)
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True, CELERY_TASK_EAGER_PROPAGATES=True)
-    @patch("detection.services.factcheck_service.FactCheckService._query_google_news_rss", return_value=[])
-    def test_full_pipeline_execution(self, _mock_rss):
+    def test_full_pipeline_execution(self):
         response = self.client.post("/api/submissions/", {"image": self.test_image}, format="multipart")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         submission_id = response.data["id"]

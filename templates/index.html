@@ -259,6 +259,17 @@
               </div>
             </div>
 
+            <!-- C2PA Content Credentials / signed provenance result -->
+            <section class="border border-zinc-200 rounded-xl p-4 bg-white space-y-2" aria-labelledby="res-c2pa-heading">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="res-c2pa-heading" class="text-xs font-bold text-zinc-900">C2PA Content Credentials</h3>
+                <span id="res-c2pa-status" class="text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold">Not checked</span>
+              </div>
+              <p id="res-c2pa-validation" class="text-[11px] text-zinc-600">Validation state: unavailable</p>
+              <p id="res-c2pa-reason" class="text-[11px] text-zinc-500 leading-relaxed">No C2PA result was returned.</p>
+              <p class="text-[10px] text-zinc-400">C2PA describes signed provenance claims. It does not by itself establish whether an image is truthful or authentic.</p>
+            </section>
+
             <!-- EXIF & Provenance Indicators -->
             <div class="space-y-2 text-xs">
               <div id="res-source-box" class="flex items-center justify-between gap-2 p-3 border border-zinc-200 rounded-xl">
@@ -914,6 +925,45 @@
       const gpsCoordsEl = document.getElementById('res-gps-coords');
       const rawExifSummaryEl = document.getElementById('res-raw-exif-summary');
       const rawExifPreEl = document.getElementById('res-raw-exif-pre');
+      const c2pa = exif?.c2pa && typeof exif.c2pa === 'object'
+        ? exif.c2pa
+        : {};
+      const c2paStatusEl = document.getElementById('res-c2pa-status');
+      const c2paValidationEl = document.getElementById('res-c2pa-validation');
+      const c2paReasonEl = document.getElementById('res-c2pa-reason');
+      const c2paStatus = String(c2pa.status || '').toLowerCase();
+      const validationState = c2pa.validation_state
+        ? String(c2pa.validation_state)
+        : 'Not available';
+
+      c2paValidationEl.textContent = `Validation state: ${validationState}`;
+      c2paReasonEl.textContent = c2pa.reason
+        ? String(c2pa.reason)
+        : 'No C2PA result was returned.';
+
+      if (c2paStatus === 'verified_ai') {
+        c2paStatusEl.textContent = 'Trusted AI-generation claim';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold';
+      } else if (c2paStatus === 'unverified_ai_marker') {
+        c2paStatusEl.textContent = 'AI claim; signer not trusted';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold';
+      } else if (c2paStatus === 'validation_error') {
+        c2paStatusEl.textContent = 'Validation unavailable';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-700 font-semibold';
+      } else if (c2paStatus === 'none') {
+        const reason = String(c2pa.reason || '').toLowerCase();
+        if (reason.includes('no c2pa manifest')) {
+          c2paStatusEl.textContent = 'No C2PA manifest found';
+        } else if (reason.includes('no active c2pa manifest')) {
+          c2paStatusEl.textContent = 'No active C2PA manifest';
+        } else {
+          c2paStatusEl.textContent = 'No AI-generation claim found';
+        }
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold';
+      } else {
+        c2paStatusEl.textContent = 'Not checked';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold';
+      }
 
       if (!exif) {
         sourceStatusEl.className = 'text-amber-700 font-medium';

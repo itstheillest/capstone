@@ -10,35 +10,38 @@ The application is a **decision-support tool**, not proof that an image is authe
 - JWT-based REST API with OpenAPI/Swagger documentation.
 - Asynchronous analysis using Celery and Redis, with PostgreSQL storage in Docker Compose.
 - EXIF and image-container metadata extraction, including C2PA manifest inspection and AI-generation markers.
-- OCR of text visible in an image using Tesseract.
+- OCR of text visible in an image using Tesseract's Tagalog and English language data.
 - EfficientNet-B0 AI-versus-real classifier when its checkpoint is available, plus ELA and spectral heuristics.
 - Face detection and YOLO-based object tagging.
 - Reverse-image matching through Google Cloud Vision when configured, with SerpApi Google Lens as a fallback.
-- Fact-check references from Google Fact Check Tools when configured; Google News RSS is used as a keyless fallback. RSS results are labeled as references, not as verdicts.
+- User-triggered published fact-check search through Google Fact Check Tools when configured. The user reviews and can correct or shorten the OCR draft before searching; without an API key, the lookup is unavailable.
 - Rule-based legal mapping backed by seeded `LegalProvision` records. Enacted provisions and pending bills are represented separately.
-- Audit records and a fact-check-only retry path when the initial lookup is unavailable.
+- Audit records for image processing and user-triggered claim lookups.
 - Source-image deletion after processing; analysis records remain in the database.
 
 ## How processing works
 
 ```mermaid
 flowchart LR
-    Browser --> Web[Django / Gunicorn]
+    Browser -->|upload image| Web[Django / Gunicorn]
+    Browser -->|review OCR and request claim search| Web
     Web --> DB[(PostgreSQL)]
-    Web --> Redis[(Redis broker)]
+    Web -->|queue tasks| Redis[(Redis broker)]
     Redis --> Worker[Celery worker]
-    Worker --> Services[OCR, EXIF/C2PA, classifier, face/object detection]
-    Services --> Search[Reverse image and fact-check lookups]
-    Services --> Legal[Rule-based legal mapping]
-    Services --> DB
+    Worker --> Analysis[OCR, EXIF/C2PA, classifier, face/object detection]
+    Analysis --> ImageSearch[Reverse-image provider]
+    Worker -->|user-triggered claim search| FactCheck[Google Fact Check Tools]
+    Analysis --> Legal[Rule-based legal mapping]
+    Analysis --> DB
+    Worker --> DB
     Beat[Celery Beat] --> Worker
 ```
 
 1. An authenticated user uploads an image to `POST /api/submissions/`.
-2. Django calculates a SHA-256 hash, creates or checks the submission record, and queues analysis.
-3. The Celery worker extracts metadata and text, checks C2PA provenance, runs forensic and visual analysis, and creates tags and a report.
-4. Reverse-image, fact-check, and legal-mapping results are attached when available.
-5. The submission status becomes `completed` or `failed`. After processing, the original upload is removed; the report, OCR text, metadata, audit trail, and references remain in the database.
+2. Django verifies the uploaded file is a readable PNG, JPEG, or WebP image, calculates its SHA-256 hash, creates or checks the submission record, and queues analysis.
+3. The Celery worker extracts metadata and text, checks C2PA provenance, runs forensic and visual analysis, and creates tags and a report. OCR tries Tagalog and English with two page-layout modes and selects the candidate with higher confidence.
+4. Reverse-image matching runs during analysis. A fact-check lookup does not run automatically: the user reviews and edits the OCR draft, then requests a published claim review. Legal-mapping results are attached when available.
+5. The submission status becomes `completed` or `failed`. After processing, the original upload is removed; the report, OCR text, metadata, audit trail, image matches, and any requested fact-check references remain in the database.
 
 ## Technology
 
@@ -86,7 +89,7 @@ External services are optional:
 | `GOOGLE_APPLICATION_CREDENTIALS` | Container path to a Google Cloud service-account JSON file, if using Google Cloud Vision |
 | `C2PA_TRUST_ANCHORS_PATH` | Trust-anchor PEM file used to validate C2PA signatures |
 
-The Compose file includes a read-only mount for a local Google service-account file. If using Google Cloud Vision, ensure the mount and `GOOGLE_APPLICATION_CREDENTIALS` point to the same container path. Never commit service-account JSON files or API keys. Without a configured image-search provider, reverse-image results may be empty; without the Fact Check API key, PixifAI tries its Google News RSS reference search.
+The Compose file includes a read-only mount for a local Google service-account file. If using Google Cloud Vision, ensure the mount and `GOOGLE_APPLICATION_CREDENTIALS` point to the same container path. Never commit service-account JSON files or API keys. Without a configured image-search provider, reverse-image results may be empty. Without `FACT_CHECK_API_KEY`, published fact-check search reports `unavailable`.
 
 ### 2. Build and start the services
 
@@ -163,19 +166,33 @@ Refresh tokens with `POST /api/token/refresh/`. The API uses authenticated permi
 | `POST` | `/api/accounts/logout/` | Clear the browser session |
 | `GET`, `POST` | `/api/submissions/` | List submissions or upload an image |
 | `GET` | `/api/submissions/{id}/` | Retrieve submission status and analysis |
-| `POST` | `/api/submissions/{id}/retry-fact-check/` | Retry an unavailable fact-check lookup |
+| `POST` | `/api/submissions/{id}/retry-fact-check/` | Start a user-triggered published fact-check lookup using reviewed claim text |
 | `GET` | `/api/legalmap/provisions/` | List seeded legal provisions |
 | `GET` | `/api/legalmap/report/{id}/` | Retrieve a mapped legal-report summary |
 | `GET` | `/api/legalmap/mappings/{id}/` | Retrieve mappings for a report |
 | `GET` | `/api/schema/`, `/api/docs/` | OpenAPI schema and Swagger UI |
 
-Uploads use `multipart/form-data` with an `image` field. A new upload returns a submission UUID; poll its detail endpoint every few seconds until `status` is `completed` or `failed`. Back off when the API returns HTTP 429. A duplicate SHA-256 upload may return the existing analysis instead of creating a new one.
+Uploads use `multipart/form-data` with an `image` field. The server checks the actual image format and rejects invalid files; supported formats are PNG, JPEG, and WebP. A new upload returns a submission UUID; poll its detail endpoint every few seconds until `status` is `completed` or `failed`. Back off when the API returns HTTP 429. A duplicate SHA-256 upload may return the existing analysis instead of creating a new one.
+
+After analysis completes, the submission response includes `extracted_text`, `ocr_status`, and `fact_check_status`. Review or edit the OCR text, then submit a claim lookup request with JSON. Claim text is required and limited to 500 characters:
+
+```http
+POST /api/submissions/{id}/retry-fact-check/
+Content-Type: application/json
+Authorization: Bearer <access-token>
+
+{
+  "claim_text": "The user-reviewed claim to search for"
+}
+```
+
+The lookup is asynchronous. Its status is available from the submission detail endpoint: `not_searched`, `pending`, `found`, `no_results`, or `unavailable`. Reverse-image matches and published fact-check reviews are separate result types. A reverse-image match only indicates that the image or a similar image appears at a source URL; it does not verify the text of a claim.
 
 ## Data retention and external services
 
-The Celery task deletes the original image after successful processing and after the final failed attempt. The database record and derived information are retained, including OCR text, EXIF fields (which may include GPS coordinates), analysis output, audit events, and external references. The daily cleanup task is a backup for old completed or failed submissions whose files remain.
+The Celery task deletes the original image after successful processing and after the final failed attempt. The database record and derived information are retained, including OCR text, EXIF fields (which may include GPS coordinates), analysis output, audit events, the submitted fact-check query, and external references. The daily cleanup task is a backup for old completed or failed submissions whose files remain.
 
-When enabled, Google Cloud Vision, SerpApi, Google Fact Check Tools, or Google News receive data needed for their respective lookups. Review those providers' policies and your organization's rules before using sensitive images.
+When enabled, Google Cloud Vision or SerpApi may receive the uploaded image for reverse-image matching. Google Fact Check Tools receives the claim text that the user submits, which may be edited OCR text. Review provider policies and your organization's rules before using sensitive images or claim text.
 
 ## Evaluation and checks
 
@@ -197,7 +214,7 @@ docker compose exec web python manage.py check
 ## Important limitations and production checklist
 
 - Classifier and heuristic output is fallible and can misclassify real or synthetic images. C2PA can validate a signed provenance claim when a trusted manifest is present; absence of a manifest does not prove an image is authentic.
-- Reverse-image similarity scores are assigned by application logic and are not calibrated probabilities. Fact-check references and RSS articles are contextual sources, not an automatic determination that the uploaded image is false.
+- Reverse-image similarity scores are assigned by application logic and are not calibrated probabilities. Published fact-check references are contextual sources for a searched claim, not an automatic determination that the uploaded image is false. Fact-check search requires a configured Google Fact Check Tools API key and user-submitted claim text.
 - Legal mappings are static rule-based associations. They are preliminary review cues, not legal advice or a determination that a law was violated.
 - The submission viewset currently uses a global submission queryset and the duplicate-hash lookup is not scoped to the requesting account. Do not use it for private multi-user submissions until object-level ownership checks are added and reviewed.
 - Registration is public by default. Restrict it if accounts should be agency-only.

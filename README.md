@@ -12,6 +12,7 @@ The application is a **decision-support tool**, not proof that an image is authe
 - EXIF and image-container metadata extraction, including C2PA manifest inspection and AI-generation markers.
 - OCR of text visible in an image using Tesseract's Tagalog and English language data.
 - EfficientNet-B0 AI-versus-real classifier when its checkpoint is available, plus ELA and spectral heuristics.
+- Teachable Machine image-classifier assessment, shown separately from the primary forensic verdict.
 - Face detection and YOLO-based object tagging.
 - Reverse-image matching through Google Cloud Vision when configured, with SerpApi Google Lens as a fallback.
 - User-triggered published fact-check search through Google Fact Check Tools when configured. The user reviews and can correct or shorten the OCR draft before searching; without an API key, the lookup is unavailable.
@@ -28,7 +29,7 @@ flowchart LR
     Web --> DB[(PostgreSQL)]
     Web -->|queue tasks| Redis[(Redis broker)]
     Redis --> Worker[Celery worker]
-    Worker --> Analysis[OCR, EXIF/C2PA, classifier, face/object detection]
+    Worker --> Analysis[OCR, EXIF/C2PA, forensic and Teachable Machine classifiers, face/object detection]
     Analysis --> ImageSearch[Reverse-image provider]
     Worker -->|user-triggered claim search| FactCheck[Google Fact Check Tools]
     Analysis --> Legal[Rule-based legal mapping]
@@ -39,7 +40,7 @@ flowchart LR
 
 1. An authenticated user uploads an image to `POST /api/submissions/`.
 2. Django verifies the uploaded file is a readable PNG, JPEG, or WebP image, calculates its SHA-256 hash, creates or checks the submission record, and queues analysis.
-3. The Celery worker extracts metadata and text, checks C2PA provenance, runs forensic and visual analysis, and creates tags and a report. OCR tries Tagalog and English with two page-layout modes and selects the candidate with higher confidence.
+3. The Celery worker extracts metadata and text, checks C2PA provenance, runs forensic and visual analysis, and creates tags and a report. OCR tries Tagalog and English with two page-layout modes and selects the candidate with higher confidence. When enabled, the Teachable Machine classifier also produces a separate assessment; it does not replace the primary forensic verdict.
 4. Reverse-image matching runs during analysis. A fact-check lookup does not run automatically: the user reviews and edits the OCR draft, then requests a published claim review. Legal-mapping results are attached when available.
 5. The submission status becomes `completed` or `failed`. After processing, the original upload is removed; the report, OCR text, metadata, audit trail, image matches, and any requested fact-check references remain in the database.
 
@@ -47,7 +48,7 @@ flowchart LR
 
 - Python 3.12, Django 6, Django REST Framework
 - PostgreSQL 16, Redis 7, Celery 5, Celery Beat
-- PyTorch / TorchVision, EfficientNet-B0, Ultralytics YOLO, OpenCV, Pillow
+- PyTorch / TorchVision, EfficientNet-B0, Teachable Machine TensorFlow Lite model via LiteRT, Ultralytics YOLO, OpenCV, Pillow
 - ExifTool, Tesseract OCR, C2PA Python SDK
 - SimpleJWT, drf-spectacular, WhiteNoise, Gunicorn
 - Docker and Docker Compose
@@ -88,6 +89,8 @@ External services are optional:
 | `FACT_CHECK_API_KEY` | Google Fact Check Tools API |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Container path to a Google Cloud service-account JSON file, if using Google Cloud Vision |
 | `C2PA_TRUST_ANCHORS_PATH` | Trust-anchor PEM file used to validate C2PA signatures |
+
+The Teachable Machine assessment is enabled with `TEACHABLE_MACHINE_ENABLED=true`. It requires the exported image model at `model_weights/teachable_machine/model_unquant.tflite` and its `labels.txt` alongside it. The Celery worker loads these files from the project directory; the model result is displayed separately from the primary forensic verdict.
 
 The Compose file includes a read-only mount for a local Google service-account file. If using Google Cloud Vision, ensure the mount and `GOOGLE_APPLICATION_CREDENTIALS` point to the same container path. Never commit service-account JSON files or API keys. Without a configured image-search provider, reverse-image results may be empty. Without `FACT_CHECK_API_KEY`, published fact-check search reports `unavailable`.
 
@@ -232,7 +235,7 @@ legalmap/                 Legal reference models, API, seed data, mapping rules
 audit/                    Analysis and user-action audit records
 pixifai/                  Django settings, URLs, WSGI/ASGI, Celery app
 templates/                Django-rendered dashboard and sign-in pages
-model_weights/            Local classifier and face-detector checkpoints
+model_weights/            EfficientNet, YOLO, and Teachable Machine model files
 config/                   C2PA trust-anchor bundle
 tools/                    Dataset preparation and classifier evaluation utilities
 docker-compose.yml        Web, worker, beat, PostgreSQL, and Redis services

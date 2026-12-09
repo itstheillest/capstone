@@ -35,6 +35,7 @@ services:
     command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn pixifai.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120"
     volumes:
       - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
       - ./pixifai-4ea9b6136cf4.json:/app/pixifai-4ea9b6136cf4.json:ro
     ports:
       - "${WEB_PORT:-8000}:8000"

@@ -259,6 +259,17 @@
               </div>
             </div>
 
+            <!-- C2PA Content Credentials / signed provenance result -->
+            <section id="res-c2pa-card" class="border border-zinc-200 rounded-xl p-4 bg-white space-y-2 transition-colors duration-200" aria-labelledby="res-c2pa-heading">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="res-c2pa-heading" class="text-xs font-bold text-zinc-900">C2PA Content Credentials</h3>
+                <span id="res-c2pa-status" class="text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold">Not checked</span>
+              </div>
+              <p id="res-c2pa-validation" class="text-[11px] text-zinc-600">Validation state: unavailable</p>
+              <p id="res-c2pa-reason" class="text-[11px] text-zinc-500 leading-relaxed">No C2PA result was returned.</p>
+              <p class="text-[10px] text-zinc-400">C2PA describes signed provenance claims. It does not by itself establish whether an image is truthful or authentic.</p>
+            </section>
+
             <!-- EXIF & Provenance Indicators -->
             <div class="space-y-2 text-xs">
               <div id="res-source-box" class="flex items-center justify-between gap-2 p-3 border border-zinc-200 rounded-xl">
@@ -293,31 +304,45 @@
           <!-- Classification, Telemetry, Statutory Framework & Web Intelligence Right -->
           <div class="lg:col-span-7 space-y-6">
 
-            <!-- Verdict Banner -->
-            <div id="res-verdict-card" class="border border-zinc-200 bg-zinc-50/50 rounded-2xl p-6 space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span id="res-verdict-badge" class="text-xs font-bold tracking-wider text-zinc-700 uppercase">
-                    AWAITING ANALYSIS
-                  </span>
-                  <span id="res-review-status" class="text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-white text-zinc-700 font-semibold uppercase">
-                    —
-                  </span>
+            <!-- Separate model assessments from the Tagging Layer interpretation. -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <section id="res-efficientnet-card" class="border border-zinc-200 bg-white rounded-2xl p-5 space-y-3 transition-colors duration-200" aria-labelledby="res-efficientnet-heading">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="res-efficientnet-heading" class="text-sm font-bold text-zinc-900">EfficientNet Assessment</h2>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-600 font-semibold uppercase">Model output</span>
                 </div>
-                <span id="res-confidence-score" class="font-mono text-xs font-semibold text-zinc-700">
-                  Manipulation Score: —
-                </span>
+                <p id="res-verdict-badge" class="text-sm font-semibold text-zinc-800">Awaiting analysis</p>
+                <p id="res-confidence-score" class="font-mono text-xs text-zinc-600">AI probability: —</p>
+                <p id="res-model-info" class="text-[11px] text-zinc-500">Model: —</p>
+                <p class="text-[11px] text-zinc-500">Automated estimate only; this is not proof that an image is authentic or manipulated.</p>
+              </section>
+
+              <section id="res-teachable-card" class="border border-zinc-200 bg-white rounded-2xl p-5 space-y-3 transition-colors duration-200" aria-labelledby="res-teachable-heading">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="res-teachable-heading" class="text-sm font-bold text-zinc-900">Teachable Machine Assessment</h2>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold uppercase">Experimental</span>
+                </div>
+                <p id="res-teachable-class" class="text-sm font-semibold text-zinc-800">Not run</p>
+                <p id="res-experimental-model" class="text-xs text-zinc-600">AI probability: —</p>
+                <p id="res-teachable-model-info" class="text-[11px] text-zinc-500">Model: —</p>
+                <p class="text-[11px] text-zinc-500">Experimental estimate only; interpret with caution.</p>
+              </section>
+            </div>
+
+            <div id="res-verdict-card" class="border border-zinc-200 bg-zinc-50/50 rounded-2xl p-6 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-bold text-zinc-900">Tagging Layer Classification</h2>
+                <span id="res-review-status" class="text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-white text-zinc-700 font-semibold uppercase">—</span>
               </div>
-              <h2 class="text-lg font-bold text-zinc-900">Tagging Layer Classification</h2>
               <p id="res-primary-tag" class="text-xs font-semibold text-zinc-800">—</p>
               <p id="res-tag-description" class="text-xs text-zinc-600 leading-relaxed"></p>
+              <p class="text-[11px] text-zinc-500">This rule-based classification summarizes available signals; it is not a definitive finding.</p>
+              <div id="res-model-disagreement" class="hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900" role="status" aria-live="polite"></div>
               <p id="res-report-summary" class="text-[11px] text-zinc-500 leading-relaxed border-t border-zinc-200/70 pt-2 hidden"></p>
               <div id="res-all-tags" class="flex flex-wrap gap-1.5 pt-1"></div>
               <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-zinc-500">
-                <span id="res-model-info">Engine: —</span>
                 <span id="res-report-timestamps" class="font-mono"></span>
               </div>
-              <p id="res-experimental-model" class="text-[11px] text-zinc-500 pt-1"></p>
             </div>
 
             <!-- Biometric & Forensic Telemetry -->
@@ -452,6 +477,16 @@
         URL.revokeObjectURL(activePreviewUrl);
         activePreviewUrl = null;
       }
+    }
+
+    function setAiGeneratedCardHighlight(cardId, isAiGenerated) {
+      const card = document.getElementById(cardId);
+      if (!card) return;
+
+      card.classList.toggle('border-red-300', isAiGenerated);
+      card.classList.toggle('bg-red-50', isAiGenerated);
+      card.classList.toggle('border-zinc-200', !isAiGenerated);
+      card.classList.toggle('bg-white', !isAiGenerated);
     }
 
     function escapeHtml(value) {
@@ -900,6 +935,53 @@
       const gpsCoordsEl = document.getElementById('res-gps-coords');
       const rawExifSummaryEl = document.getElementById('res-raw-exif-summary');
       const rawExifPreEl = document.getElementById('res-raw-exif-pre');
+      const c2paResult = exif?.c2pa ?? exif?.raw_exif?.['PixifAI:C2PA'];
+      const c2pa = c2paResult && typeof c2paResult === 'object'
+        ? c2paResult
+        : {};
+
+      const c2paStatusEl = document.getElementById('res-c2pa-status');
+      const c2paValidationEl = document.getElementById('res-c2pa-validation');
+      const c2paReasonEl = document.getElementById('res-c2pa-reason');
+      const c2paStatus = String(c2pa.status || '').toLowerCase();
+      const validationState = c2pa.validation_state
+        ? String(c2pa.validation_state)
+        : 'Not available';
+
+      c2paValidationEl.textContent = `Validation state: ${validationState}`;
+      c2paReasonEl.textContent = c2pa.reason
+        ? String(c2pa.reason)
+        : 'No C2PA result was returned.';
+
+      if (c2paStatus === 'verified_ai') {
+        c2paStatusEl.textContent = 'Trusted AI-generation claim';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold';
+      } else if (c2paStatus === 'unverified_ai_marker') {
+        c2paStatusEl.textContent = 'AI claim; signer not trusted';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold';
+      } else if (c2paStatus === 'validation_error') {
+        c2paStatusEl.textContent = 'Validation unavailable';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold';
+      } else if (c2paStatus === 'none') {
+        const reason = String(c2pa.reason || '').toLowerCase();
+        if (reason.includes('no c2pa manifest')) {
+          c2paStatusEl.textContent = 'No C2PA manifest found';
+        } else if (reason.includes('no active c2pa manifest')) {
+          c2paStatusEl.textContent = 'No active C2PA manifest';
+        } else {
+          c2paStatusEl.textContent = 'No AI-generation claim found';
+        }
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold';
+      } else {
+        c2paStatusEl.textContent = 'Not checked';
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-50 text-zinc-700 font-semibold';
+      }
+      const c2paHasAiClaim = ['verified_ai', 'unverified_ai_marker']
+        .includes(c2paStatus);
+      setAiGeneratedCardHighlight('res-c2pa-card', c2paHasAiClaim);
+      if (c2paHasAiClaim) {
+        c2paStatusEl.className = 'text-[10px] px-2 py-0.5 rounded-full border border-red-200 bg-red-100 text-red-800 font-semibold';
+      }
 
       if (!exif) {
         sourceStatusEl.className = 'text-amber-700 font-medium';
@@ -956,11 +1038,6 @@
       const report = data.report || null;
       const forensic = data.forensic_result || null;
       const tags = Array.isArray(data.tags) ? data.tags : [];
-      const verdict = String((report && report.overall_verdict) || (forensic && forensic.verdict) || 'inconclusive').toLowerCase();
-      const rawScore = forensic ? forensic.manipulation_score : (report ? report.confidence_score : null);
-      const scorePct = typeof rawScore === 'number' ? `${(rawScore * 100).toFixed(1)}%` : '—';
-
-      const verdictCard = document.getElementById('res-verdict-card');
       const verdictBadge = document.getElementById('res-verdict-badge');
       const reviewStatusEl = document.getElementById('res-review-status');
       const scoreEl = document.getElementById('res-confidence-score');
@@ -972,34 +1049,42 @@
       const reportTsEl = document.getElementById('res-report-timestamps');
 
       const modelName = (forensic?.model_name || '').toLowerCase();
-      const heuristicOnly = modelName.includes('heuristic');
+      const rawEfficientNetProbability =
+        forensic?.ai_probability ?? forensic?.manipulation_score;
+      const hasEfficientNetResult = modelName.includes('ai-vs-real')
+        && forensic
+        && rawEfficientNetProbability !== null
+        && rawEfficientNetProbability !== undefined
+        && Number.isFinite(Number(rawEfficientNetProbability));
+      const efficientNetProbability = hasEfficientNetResult
+        ? Number(rawEfficientNetProbability)
+        : null;
+      const efficientNetVerdict = String(forensic?.verdict || '').toLowerCase();
 
-      const scoreLabel = heuristicOnly
-        ? 'Heuristic anomaly score'
-        : modelName.includes('ai-vs-real')
-          ? 'AI probability'
-          : 'Manipulation score';
-
-      scoreEl.innerText = `${scoreLabel}: ${scorePct}`;
-      reviewStatusEl.innerText = report ? formatReviewStatus(report.review_status) : 'Pending Report';
-      modelInfoEl.innerText = forensic
-        ? `Engine: ${forensic.model_name} (${forensic.model_version})`
-        : 'Engine: Forensic analysis pending';
-      reportTsEl.innerText = report && report.generated_at ? `Report: ${formatTimestamp(report.generated_at)}` : '';
-
-      if (verdict === 'manipulated') {
-        verdictCard.className = 'border border-red-200 bg-red-50/50 rounded-2xl p-6 space-y-2.5';
-        verdictBadge.className = 'text-xs font-bold tracking-wider text-red-700 uppercase';
-        verdictBadge.innerText = 'LIKELY AI-GENERATED / MANIPULATED MEDIA';
-      } else if (verdict === 'inconclusive') {
-        verdictCard.className = 'border border-amber-200 bg-amber-50/50 rounded-2xl p-6 space-y-2.5';
-        verdictBadge.className = 'text-xs font-bold tracking-wider text-amber-700 uppercase';
-        verdictBadge.innerText = 'INCONCLUSIVE — REQUIRES HUMAN REVIEW';
+      if (hasEfficientNetResult) {
+        const verdictLabels = {
+          authentic: 'Model output: likely real',
+          manipulated: 'Model output: likely AI-generated',
+          inconclusive: 'Model output: inconclusive',
+        };
+        verdictBadge.textContent = verdictLabels[efficientNetVerdict]
+          || 'Model output recorded';
+        scoreEl.textContent = `AI probability: ${(efficientNetProbability * 100).toFixed(1)}%`;
+        modelInfoEl.textContent = `${forensic.model_name} (${forensic.model_version || 'version unavailable'})`;
       } else {
-        verdictCard.className = 'border border-emerald-200 bg-emerald-50/50 rounded-2xl p-6 space-y-2.5';
-        verdictBadge.className = 'text-xs font-bold tracking-wider text-emerald-700 uppercase';
-        verdictBadge.innerText = 'LIKELY REAL';
+        verdictBadge.textContent = 'EfficientNet result unavailable';
+        scoreEl.textContent = 'AI probability: —';
+        modelInfoEl.textContent = forensic
+          ? `Active forensic engine: ${forensic.model_name} (${forensic.model_version || 'version unavailable'}); this is not an EfficientNet result.`
+          : 'EfficientNet result has not been recorded.';
       }
+      setAiGeneratedCardHighlight(
+        'res-efficientnet-card',
+        hasEfficientNetResult && efficientNetVerdict === 'manipulated',
+      );
+
+      reviewStatusEl.innerText = report ? formatReviewStatus(report.review_status) : 'Pending Report';
+      reportTsEl.innerText = report && report.generated_at ? `Report: ${formatTimestamp(report.generated_at)}` : '';
 
       const ruleTagCodes = ['identity_fraud', 'manipulated_media', 'requires_human_review', 'likely_authentic'];
       const primaryRuleTag = tags.find(t => ruleTagCodes.includes(t.tag_code)) || tags[0];
@@ -1008,7 +1093,8 @@
       tagDescEl.innerText = (primaryRuleTag && primaryRuleTag.rule_description) || (report && report.summary_text) || '';
 
       if (report && report.summary_text && primaryRuleTag && primaryRuleTag.rule_description && report.summary_text !== primaryRuleTag.rule_description) {
-        reportSummaryEl.innerText = report.summary_text;
+        reportSummaryEl.innerText = String(report.summary_text)
+          .replace(/^Final verdict:/i, 'Automated system label:');
         reportSummaryEl.classList.remove('hidden');
       } else {
         reportSummaryEl.classList.add('hidden');
@@ -1021,21 +1107,79 @@
       `).join('');
 
 
-      //teachable machine experimental model output
+      // Teachable Machine is shown independently as an experimental model.
       const experimentalModel = data.experimental_classifier || {};
       const experimentalModelEl =
         document.getElementById('res-experimental-model');
+      const experimentalClassEl =
+        document.getElementById('res-teachable-class');
+      const experimentalModelInfoEl =
+        document.getElementById('res-teachable-model-info');
+      const disagreementEl =
+        document.getElementById('res-model-disagreement');
+
+      let teachableClass = null;
 
       if (experimentalModel.available && experimentalModel.ai_probability != null) {
-        experimentalModelEl.textContent =
-          `Experimental Teachable Machine AI probability: ` +
-          `${(experimentalModel.ai_probability * 100).toFixed(1)}%`;
+        teachableClass = String(experimentalModel.predicted_class || '');
+        experimentalClassEl.textContent = teachableClass
+          ? `Model output: ${teachableClass}`
+          : 'Model returned a result';
+        const aiProbability = Number(experimentalModel.ai_probability);
+        experimentalModelEl.textContent = Number.isFinite(aiProbability)
+          ? `AI probability: ${(aiProbability * 100).toFixed(1)}%`
+          : 'AI probability: unavailable';
+        experimentalModelInfoEl.textContent =
+          `${experimentalModel.model || 'Teachable Machine image classifier'} (${experimentalModel.version || 'version unavailable'})`;
       } else if (experimentalModel.status === 'error') {
-        experimentalModelEl.textContent =
-          'Experimental Teachable Machine result unavailable.';
+        experimentalClassEl.textContent = 'Result unavailable';
+        experimentalModelEl.textContent = 'AI probability: —';
+        experimentalModelInfoEl.textContent =
+          'The experimental model encountered an error.';
       } else {
-        experimentalModelEl.textContent =
-          'Experimental Teachable Machine result not run.';
+        experimentalClassEl.textContent = 'Not run';
+        experimentalModelEl.textContent = 'AI probability: —';
+        experimentalModelInfoEl.textContent =
+          'No experimental model result is available for this submission.';
+      }
+
+      disagreementEl.classList.add('hidden');
+      disagreementEl.textContent = '';
+
+      const teachableLabel = String(teachableClass || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_');
+      const teachableCategory = /real|authentic/.test(teachableLabel)
+        ? 'real'
+        : /ai|synthetic|generated/.test(teachableLabel)
+          ? 'ai_generated'
+          : null;
+      setAiGeneratedCardHighlight(
+        'res-teachable-card',
+        experimentalModel.available && teachableCategory === 'ai_generated',
+      );
+      const efficientNetCategory = efficientNetVerdict === 'authentic'
+        ? 'real'
+        : efficientNetVerdict === 'manipulated'
+          ? 'ai_generated'
+          : efficientNetVerdict === 'inconclusive'
+            ? 'inconclusive'
+            : null;
+
+      if (
+        hasEfficientNetResult
+        && teachableCategory
+        && efficientNetCategory
+        && teachableCategory !== efficientNetCategory
+      ) {
+        const efficientNetLabel = efficientNetCategory === 'real'
+          ? 'likely real'
+          : efficientNetCategory === 'ai_generated'
+            ? 'likely AI-generated'
+            : 'inconclusive';
+        disagreementEl.textContent =
+          `Model results disagree: EfficientNet says ${efficientNetLabel}, while Teachable Machine says “${teachableClass}”. Treat these as model signals, not proof; human review may be needed.`;
+        disagreementEl.classList.remove('hidden');
       }
 
       // 5. Biometric & Forensic Telemetry Cards

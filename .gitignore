@@ -64,3 +64,7 @@ run2.csv
 test_set2
 
 pixifai_db.sql
+
+tm_test_images
+pixifAI_testset
+tm_auc_predictions.csv

@@ -22,6 +22,7 @@ env/
 !.env.example
 pixifai-4ea9b6136cf4.json
 *.pem
+!config/c2pa_anchors.pem
 *.key
 
 # Django local DB, media & static artifacts
@@ -45,3 +46,5 @@ test_set2/
 ph_testset*/
 ph_archive*/
 *.csv
+tm_test_images/
+pixifAI_testset/

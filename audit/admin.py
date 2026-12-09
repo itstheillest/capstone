@@ -20,6 +20,6 @@ class AuditLogAdmin(admin.ModelAdmin):
         qs = super().get_queryset(request)
         if request.user.is_superuser:
             return qs
-        if request.user.username == "DemoSystemEval":
+        if request.user.username == "DemoSystemEval" or request.user.username == "demo" :
             return qs.filter(actor=request.user)
         return qs

@@ -44,6 +44,43 @@ flowchart LR
 4. Reverse-image matching runs during analysis. A fact-check lookup does not run automatically: the user reviews and edits the OCR draft, then requests a published claim review. Legal-mapping results are attached when available.
 5. The submission status becomes `completed` or `failed`. After processing, the original upload is removed; the report, OCR text, metadata, audit trail, image matches, and any requested fact-check references remain in the database.
 
+## Database schema
+
+The application data is stored in PostgreSQL when `USE_POSTGRES=1`; local development can use SQLite. The following diagram shows PixifAI's application tables and relationships. Django's built-in authentication, session, and migration tables are omitted.
+
+```mermaid
+erDiagram
+    USER ||--o{ IMAGE_SUBMISSION : submits
+    USER ||--o{ DETECTION_REPORT : reviews
+    USER ||--o{ AUDIT_LOG : performs
+    IMAGE_SUBMISSION ||--o| EXIF_METADATA : has
+    IMAGE_SUBMISSION ||--o| FORENSIC_ANALYSIS : analyzed_by
+    IMAGE_SUBMISSION ||--o| DETECTION_REPORT : produces
+    IMAGE_SUBMISSION ||--o{ FACE_DETECTION : detects
+    IMAGE_SUBMISSION ||--o{ TAGGING_RESULT : tags
+    IMAGE_SUBMISSION ||--o{ REVERSE_IMAGE_MATCH : finds
+    IMAGE_SUBMISSION ||--o{ FACT_CHECK_REFERENCE : relates_to
+    IMAGE_SUBMISSION ||--o{ AUDIT_LOG : records
+    DETECTION_REPORT ||--o{ LEGAL_MAPPING : maps
+    LEGAL_PROVISION ||--o{ LEGAL_MAPPING : references
+```
+
+| Entity | Purpose and key relationships |
+| --- | --- |
+| `accounts.User` | Custom Django user with role, agency, and reviewer-verification fields. Users may submit images, review reports, and act on audit events. |
+| `detection.ImageSubmission` | Central record for each image submission: UUID, submitter, unique SHA-256 hash, file details, processing status and timestamps, and OCR text/status/confidence. |
+| `detection.ExifMetadata` | One-to-one metadata and provenance record per submission, including raw JSON, camera/software fields, capture time, GPS, and discrepancy notes. |
+| `detection.ForensicAnalysis` | One-to-one forensic result containing model/version, score, verdict, anomaly data, and processing time. Teachable Machine assessment data is recorded in the related audit log. |
+| `detection.DetectionReport` | One-to-one aggregate report and review state for a submission; may be reviewed by a user and has legal mappings. |
+| `detection.FaceDetection` | Zero or more face detections per submission; `(submission, face_index)` is unique. |
+| `detection.TaggingResult` | Zero or more rule-based tags per submission. |
+| `detection.ReverseImageMatch` | Zero or more reverse-image source matches per submission. |
+| `detection.FactCheckReference` | Zero or more published claim-review references per submission. |
+| `legalmap.LegalProvision` | Seeded Philippine law or bill provision; `(law_number, section)` is unique. |
+| `legalmap.LegalMapping` | Join entity connecting a report and provision, with trigger condition and notes; `(report, provision, trigger_condition)` is unique. |
+| `audit.AuditLog` | Timestamped action and JSON details linked to a submission and optional user. Keeps the record if the related submission or user is deleted. |
+
+Submission deletion cascades to its analysis and result records; deleting its user leaves the submission and sets `submitted_by` to null. Deleting a user orphans their audit/review attribution by setting the user reference to null. A legal provision cannot be deleted while legal mappings reference it. The original uploaded image file is deleted after processing, while its submission row and derived analysis data remain. Redis is used for Celery queues and is not part of this relational schema.
 ## Technology
 
 - Python 3.12, Django 6, Django REST Framework

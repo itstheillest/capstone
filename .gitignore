@@ -67,4 +67,5 @@ pixifai_db.sql
 
 tm_test_images
 pixifAI_testset
+pixifAI_testset_small_new
 tm_auc_predictions.csv

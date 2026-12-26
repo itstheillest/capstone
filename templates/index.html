@@ -301,6 +301,24 @@
                 <pre id="res-raw-exif-pre" class="mt-2 font-mono text-[11px] text-zinc-600 bg-zinc-50 border border-zinc-200 rounded-lg p-2.5 max-h-48 overflow-auto whitespace-pre-wrap break-all">{}</pre>
               </details>
             </div>
+
+            <!-- Statutory Framework -->
+            <div class="border border-zinc-200 rounded-2xl p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-zinc-900">Philippine Legal Framework</h3>
+                <span id="res-legal-jurisdiction" class="text-[11px] text-zinc-400 font-medium">Jurisdiction: Philippines</span>
+              </div>
+              <div id="res-legal-list" class="space-y-3 text-xs"></div>
+              <button
+                id="res-legal-more"
+                type="button"
+                class="hidden rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                aria-expanded="false"
+                aria-controls="res-legal-list"
+              >
+                See more provisions
+              </button>
+            </div>
           </div>
 
           <!-- Classification, Telemetry, Statutory Framework & Web Intelligence Right -->
@@ -348,40 +366,42 @@
             </div>
 
             <!-- Biometric & Forensic Telemetry -->
-            <div class="border border-zinc-200 rounded-2xl p-6 space-y-4">
+            <div class="border border-zinc-200 rounded-2xl p-5 space-y-3">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-zinc-900">Biometric &amp; Forensic Telemetry <span class="text-xs font-normal text-zinc-500">(YOLOv8 / Haar / ELA / Spectral)</span></h3>
                 <span id="res-telemetry-timing" class="font-mono text-[11px] text-zinc-500">—</span>
               </div>
-              <div class="grid grid-cols-3 gap-4 pt-1">
-                <div class="border border-zinc-200 rounded-xl p-3 bg-zinc-50/50">
-                  <span class="text-[11px] text-zinc-500 block">Faces Detected</span>
-                  <span id="res-telemetry-faces" class="text-xs font-bold text-zinc-900 mt-1 block">0 Detected</span>
+              <button
+                id="res-telemetry-toggle"
+                type="button"
+                class="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                aria-expanded="false"
+                aria-controls="res-telemetry-details"
+              >
+                See more details
+              </button>
+              <div id="res-telemetry-details" class="hidden space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div class="border border-zinc-200 rounded-xl p-3 bg-zinc-50/50">
+                    <span class="text-[11px] text-zinc-500 block">Faces Detected</span>
+                    <span id="res-telemetry-faces" class="text-xs font-bold text-zinc-900 mt-1 block">0 Detected</span>
+                  </div>
+                  <div class="border border-zinc-200 rounded-xl p-3 bg-zinc-50/50">
+                    <span class="text-[11px] text-zinc-500 block">Facial Attributes</span>
+                    <span id="res-telemetry-attributes" class="text-xs font-bold text-zinc-900 mt-1 block">—</span>
+                  </div>
+                  <div class="border border-zinc-200 rounded-xl p-3 bg-zinc-50/50">
+                    <span class="text-[11px] text-zinc-500 block">Forensic Anomaly Blocks</span>
+                    <span id="res-telemetry-anomalies" class="text-xs font-bold text-zinc-900 mt-1 block">0 Blocks</span>
+                  </div>
                 </div>
-                <div class="border border-zinc-200 rounded-xl p-3 bg-zinc-50/50">
-                  <span class="text-[11px] text-zinc-500 block">Facial Attributes</span>
-                  <span id="res-telemetry-attributes" class="text-xs font-bold text-zinc-900 mt-1 block">—</span>
-                </div>
-                <div class="border border-zinc-200 rounded-xl p-3 bg-zinc-50/50">
-                  <span class="text-[11px] text-zinc-500 block">Forensic Anomaly Blocks</span>
-                  <span id="res-telemetry-anomalies" class="text-xs font-bold text-zinc-900 mt-1 block">0 Blocks</span>
+                <div id="res-faces-detail" class="space-y-1.5 text-xs hidden"></div>
+                <div id="res-anomalies-detail" class="text-[11px] text-zinc-500 hidden"></div>
+                <div id="res-heatmap-wrapper" class="hidden pt-2 border-t border-zinc-100 space-y-2">
+                  <span class="text-xs font-semibold text-zinc-800 block">Forensic Grad-CAM / Anomaly Heatmap</span>
+                  <img id="res-heatmap-image" src="" alt="Forensic Heatmap Overlay" class="max-h-56 rounded-lg border border-zinc-200 object-contain">
                 </div>
               </div>
-              <div id="res-faces-detail" class="space-y-1.5 text-xs hidden"></div>
-              <div id="res-anomalies-detail" class="text-[11px] text-zinc-500 hidden"></div>
-              <div id="res-heatmap-wrapper" class="hidden pt-2 border-t border-zinc-100 space-y-2">
-                <span class="text-xs font-semibold text-zinc-800 block">Forensic Grad-CAM / Anomaly Heatmap</span>
-                <img id="res-heatmap-image" src="" alt="Forensic Heatmap Overlay" class="max-h-56 rounded-lg border border-zinc-200 object-contain">
-              </div>
-            </div>
-
-            <!-- Statutory Framework -->
-            <div class="border border-zinc-200 rounded-2xl p-6 space-y-3">
-              <div class="flex items-center justify-between">
-                <h3 class="text-sm font-bold text-zinc-900">Philippine Legal Framework</h3>
-                <span id="res-legal-jurisdiction" class="text-[11px] text-zinc-400 font-medium">Jurisdiction: Philippines</span>
-              </div>
-              <div id="res-legal-list" class="space-y-3 text-xs"></div>
             </div>
 
             <!-- Image source matches and published claim reviews are separate lookups. -->
@@ -903,6 +923,11 @@
       currentData = data;
       document.getElementById('processing-panel').classList.add('hidden');
       document.getElementById('results-panel').classList.remove('hidden');
+      const telemetryDetails = document.getElementById('res-telemetry-details');
+      const telemetryToggle = document.getElementById('res-telemetry-toggle');
+      telemetryDetails.classList.add('hidden');
+      telemetryToggle.setAttribute('aria-expanded', 'false');
+      telemetryToggle.textContent = 'See more details';
 
       const faces = Array.isArray(data.faces) ? data.faces : [];
       const imgEl = document.getElementById('res-image');
@@ -1305,7 +1330,7 @@
           const statusLabel = isEnacted ? 'Enacted Law' : 'Pending Bill (Not Yet Law)';
           const heading = p.section ? `${p.law_number || 'Statute'} — ${p.section}` : (p.law_number || 'Statute');
           return `
-            <div class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/60 space-y-1.5">
+            <div data-legal-provision class="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/60 space-y-1.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="font-bold text-zinc-900">${escapeHtml(heading)}</span>
                 <div class="flex items-center gap-1.5">
@@ -1326,6 +1351,26 @@
       } else {
         legalListEl.innerHTML = '<p class="text-zinc-500 italic">No statutory provisions were flagged for this submission verdict.</p>';
       }
+      const legalMoreButton = document.getElementById('res-legal-more');
+      const legalProvisionCards = Array.from(legalListEl.querySelectorAll('[data-legal-provision]'));
+      const hiddenProvisionCount = Math.max(0, legalProvisionCards.length - 2);
+      let legalExpanded = false;
+      legalProvisionCards.forEach((card, index) => {
+        card.classList.toggle('hidden', index >= 2);
+      });
+      legalMoreButton.classList.toggle('hidden', hiddenProvisionCount === 0);
+      legalMoreButton.setAttribute('aria-expanded', 'false');
+      legalMoreButton.textContent = `See ${hiddenProvisionCount} more provision${hiddenProvisionCount === 1 ? '' : 's'}`;
+      legalMoreButton.onclick = () => {
+        legalExpanded = !legalExpanded;
+        legalProvisionCards.forEach((card, index) => {
+          card.classList.toggle('hidden', !legalExpanded && index >= 2);
+        });
+        legalMoreButton.setAttribute('aria-expanded', String(legalExpanded));
+        legalMoreButton.textContent = legalExpanded
+          ? 'Show fewer provisions'
+          : `See ${hiddenProvisionCount} more provision${hiddenProvisionCount === 1 ? '' : 's'}`;
+      };
 
       // 7. Web Intelligence & Fact-Checks (ReverseImageMatchSerializer + FactCheckReferenceSerializer)
       document.getElementById('ocr-status').textContent =
@@ -1501,6 +1546,15 @@
         statusEl.textContent = `Lookup request failed: ${error.message}`;
         button.disabled = false;
       }
+    });
+
+    document.getElementById('res-telemetry-toggle').addEventListener('click', () => {
+      const button = document.getElementById('res-telemetry-toggle');
+      const details = document.getElementById('res-telemetry-details');
+      const expanded = button.getAttribute('aria-expanded') !== 'true';
+      details.classList.toggle('hidden', !expanded);
+      button.setAttribute('aria-expanded', String(expanded));
+      button.textContent = expanded ? 'Show fewer details' : 'See more details';
     });
 
     let selectedFeedbackResponse = null;

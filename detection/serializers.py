@@ -7,11 +7,28 @@ from .models import (
     FaceDetection,
     FactCheckReference,
     ForensicAnalysis,
+    GroundTruthReview,
     ImageSubmission,
     ReverseImageMatch,
     TaggingResult,
+    ResultFeedback,
 )
 
+class GroundTruthReviewSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GroundTruthReview
+        fields = ["actual_label", "notes"]
+
+
+class ResultFeedbackSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ResultFeedback
+        fields = ["response", "suggested_verdict", "comment"]
+
+    def validate_suggested_verdict(self, value):
+        if value and value not in {"authentic", "manipulated", "inconclusive"}:
+            raise serializers.ValidationError("Choose a valid suggested result.")
+        return value
 
 class ExifMetadataSerializer(serializers.ModelSerializer):
     class Meta:

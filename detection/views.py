@@ -1,14 +1,19 @@
 import hashlib
 from rest_framework import serializers, status, viewsets
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from drf_spectacular.utils import extend_schema, inline_serializer
 from django.db import transaction
 
 from audit.models import AuditLog
-from .models import ImageSubmission
-from .serializers import ImageSubmissionSerializer
+from .models import GroundTruthReview, ImageSubmission, ResultFeedback
+from .serializers import (
+    GroundTruthReviewSerializer,
+    ImageSubmissionSerializer,
+    ResultFeedbackSerializer,
+)
 from .tasks import process_submission_task, retry_fact_check_task
 
 from PIL import Image, UnidentifiedImageError
@@ -29,6 +34,14 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
     )
     serializer_class = ImageSubmissionSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if not self.request.user.is_authenticated:
+            return queryset.none()
+        if self.request.user.is_staff:
+            return queryset
+        return queryset.filter(submitted_by=self.request.user)
 
     @extend_schema(
         request={
@@ -81,6 +94,17 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
 
         actor = request.user if request.user.is_authenticated else None
         actor_id = str(actor.id) if actor else None
+
+        existing_any = ImageSubmission.objects.filter(sha256_hash=sha256_hash).first()
+        if (
+            existing_any
+            and not request.user.is_staff
+            and existing_any.submitted_by_id != request.user.id
+        ):
+            return Response(
+                {"detail": "Unable to create a new submission for this image."},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         existing = self.get_queryset().filter(sha256_hash=sha256_hash).first()
 
@@ -194,4 +218,78 @@ class ImageSubmissionViewSet(viewsets.ModelViewSet):
         return Response(
             {"status": "pending"},
             status=status.HTTP_202_ACCEPTED,
+        )
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="feedback",
+        permission_classes=[IsAuthenticated],
+    )
+    @extend_schema(request=ResultFeedbackSerializer)
+    def feedback(self, request, pk=None):
+        submission = self.get_object()
+        if submission.status != ImageSubmission.Status.COMPLETED:
+            return Response(
+                {"detail": "Feedback is available after analysis completes."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        serializer = ResultFeedbackSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        displayed_verdict = (
+            submission.report.overall_verdict
+            if hasattr(submission, "report")
+            else submission.forensic_analysis.verdict
+        )
+        feedback, created = ResultFeedback.objects.update_or_create(
+            submission=submission,
+            user=request.user,
+            defaults={
+                **serializer.validated_data,
+                "displayed_verdict": displayed_verdict,
+            },
+        )
+        return Response(
+            {"response": feedback.response, "updated": not created},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="ground-truth",
+        permission_classes=[IsAdminUser],
+    )
+    @extend_schema(request=GroundTruthReviewSerializer)
+    def ground_truth(self, request, pk=None):
+        submission = self.get_object()
+        if submission.status != ImageSubmission.Status.COMPLETED:
+            return Response(
+                {"detail": "Ground truth can be recorded after analysis completes."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        serializer = GroundTruthReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        analysis = submission.forensic_analysis
+        displayed_verdict = (
+            submission.report.overall_verdict
+            if hasattr(submission, "report")
+            else analysis.verdict
+        )
+        review, created = GroundTruthReview.objects.update_or_create(
+            submission=submission,
+            defaults={
+                "actual_label": serializer.validated_data["actual_label"],
+                "notes": serializer.validated_data.get("notes", ""),
+                "predicted_label": displayed_verdict,
+                "model_name": analysis.model_name,
+                "model_version": analysis.model_version,
+                "reviewed_by": request.user,
+            },
+        )
+        return Response(
+            {"actual_label": review.actual_label, "updated": not created},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )

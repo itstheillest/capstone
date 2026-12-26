@@ -60,6 +60,7 @@
         <!-- Nav Buttons -->
         <nav class="flex items-center space-x-2 sm:space-x-3">
           <a href="/" class="px-4 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium shadow-sm">Dashboard</a>
+          {% if request.user.is_staff %}<a href="/analytics/" class="px-4 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium shadow-sm">Analytics</a>{% endif %}
           <a href="/admin/audit/auditlog/" target="_blank" rel="noopener noreferrer" class="px-4 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium shadow-sm">Logs</a>
           <a href="/api/docs/" target="_blank" rel="noopener noreferrer" class="px-4 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium shadow-sm">Docs</a>
         </nav>
@@ -130,6 +131,7 @@
           </div>
 
         </div>
+
       </div>
 
       <!-- ================= SCREEN 2: PIPELINE EXECUTION ================= -->
@@ -414,6 +416,29 @@
           </div>
 
         </div>
+
+        <section id="result-feedback" class="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3" aria-labelledby="feedback-heading">
+          <h2 id="feedback-heading" class="text-sm font-bold">Does this analysis look correct to you?</h2>
+          <p class="text-xs text-zinc-600">Your response helps us review results. It does not change the analysis and is not treated as a verified label.</p>
+          <div id="feedback-options" class="flex flex-wrap gap-2">
+            <button type="button" data-feedback-response="correct" class="rounded-lg border border-zinc-300 px-3 py-2 text-xs hover:bg-zinc-50">Yes, it looks correct</button>
+            <button type="button" data-feedback-response="incorrect" class="rounded-lg border border-zinc-300 px-3 py-2 text-xs hover:bg-zinc-50">No, it seems incorrect</button>
+            <button type="button" data-feedback-response="unsure" class="rounded-lg border border-zinc-300 px-3 py-2 text-xs hover:bg-zinc-50">I can't tell</button>
+          </div>
+          <div id="feedback-details" class="hidden space-y-2">
+            <label for="feedback-suggested-verdict" class="block text-xs font-medium">What result do you think is correct? (optional)</label>
+            <select id="feedback-suggested-verdict" class="rounded-lg border border-zinc-300 px-3 py-2 text-xs">
+              <option value="">Choose if you know</option>
+              <option value="authentic">Likely authentic</option>
+              <option value="manipulated">Likely manipulated</option>
+              <option value="inconclusive">Inconclusive</option>
+            </select>
+            <label for="feedback-comment" class="block text-xs font-medium">Explanation (optional)</label>
+            <textarea id="feedback-comment" maxlength="1000" rows="3" class="w-full rounded-lg border border-zinc-300 p-2 text-xs" placeholder="Tell us what led you to this response."></textarea>
+            <button id="feedback-submit" type="button" class="rounded-lg bg-zinc-900 px-3 py-2 text-xs font-medium text-white hover:bg-zinc-700">Submit feedback</button>
+          </div>
+          <p id="feedback-status" class="text-xs text-zinc-600" aria-live="polite"></p>
+        </section>
       </div>
 
     </div>
@@ -909,6 +934,13 @@
       document.getElementById('res-submission-id').title = data.id || '';
       const completedLabel = data.completed_at ? `Completed: ${formatTimestamp(data.completed_at)}` : `Submitted: ${formatTimestamp(data.submitted_at)}`;
       document.getElementById('res-timestamps').innerText = completedLabel;
+      document.getElementById('feedback-details').classList.add('hidden');
+      document.getElementById('feedback-suggested-verdict').value = '';
+      document.getElementById('feedback-comment').value = '';
+      document.getElementById('feedback-status').textContent = '';
+      document.querySelectorAll('[data-feedback-response]').forEach(button => {
+        button.disabled = data.status !== 'completed';
+      });
 
       // 2. Face Detection Badge & Details
       const faceCount = faces.length;
@@ -1442,6 +1474,48 @@
         button.disabled = false;
       }
     });
+
+    let selectedFeedbackResponse = null;
+    document.querySelectorAll('[data-feedback-response]').forEach(button => {
+      button.addEventListener('click', () => {
+        selectedFeedbackResponse = button.dataset.feedbackResponse;
+        document.getElementById('feedback-details').classList.toggle(
+          'hidden', selectedFeedbackResponse !== 'incorrect'
+        );
+        if (selectedFeedbackResponse !== 'incorrect') submitFeedback();
+      });
+    });
+
+    document.getElementById('feedback-submit').addEventListener('click', submitFeedback);
+
+    async function submitFeedback() {
+      const statusEl = document.getElementById('feedback-status');
+      if (!currentData?.id || !selectedFeedbackResponse) return;
+      const payload = { response: selectedFeedbackResponse };
+      if (selectedFeedbackResponse === 'incorrect') {
+        payload.suggested_verdict = document.getElementById('feedback-suggested-verdict').value;
+        payload.comment = document.getElementById('feedback-comment').value.trim();
+      }
+      document.querySelectorAll('[data-feedback-response]').forEach(button => button.disabled = true);
+      statusEl.textContent = 'Saving feedback…';
+      try {
+        const response = await fetch(
+          `${API_BASE}/submissions/${currentData.id}/feedback/`,
+          {
+            method: 'POST',
+            headers: { ...authHeaders(true), 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }
+        );
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.detail || 'Could not save feedback.');
+        statusEl.textContent = 'Thanks. Your feedback was recorded.';
+        document.querySelectorAll('[data-feedback-response]').forEach(button => button.disabled = false);
+      } catch (error) {
+        statusEl.textContent = error.message;
+        document.querySelectorAll('[data-feedback-response]').forEach(button => button.disabled = false);
+      }
+    }
 
     // Reset button
     document.getElementById('reset-btn').onclick = () => {

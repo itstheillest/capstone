@@ -225,3 +225,71 @@ class FactCheckReference(models.Model):
 
     def __str__(self):
         return f"Fact-check by {self.publisher_name} for {self.submission_id}: {self.rating}"
+
+class GroundTruthReview(models.Model):
+    class Label(models.TextChoices):
+        AUTHENTIC = "authentic", "Authentic"
+        MANIPULATED = "manipulated", "Manipulated"
+
+    submission = models.OneToOneField(
+        ImageSubmission,
+        on_delete=models.CASCADE,
+        related_name="ground_truth_review",
+    )
+    actual_label = models.CharField(max_length=20, choices=Label.choices)
+
+    # Snapshot of the system output when this review was recorded.
+    predicted_label = models.CharField(max_length=20)
+    model_name = models.CharField(max_length=100)
+    model_version = models.CharField(max_length=50)
+
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+    )
+    reviewed_at = models.DateTimeField(auto_now_add=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["reviewed_at", "actual_label"]),
+            models.Index(fields=["model_name", "model_version"]),
+        ]
+
+class ResultFeedback(models.Model):
+    class Response(models.TextChoices):
+        CORRECT = "correct", "Looks correct"
+        INCORRECT = "incorrect", "Seems incorrect"
+        UNSURE = "unsure", "Can't tell"
+
+    submission = models.ForeignKey(
+        ImageSubmission,
+        on_delete=models.CASCADE,
+        related_name="user_feedback",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="pixifai_feedback",
+    )
+
+    # The output the user was responding to.
+    displayed_verdict = models.CharField(max_length=30)
+    response = models.CharField(max_length=20, choices=Response.choices)
+    suggested_verdict = models.CharField(max_length=30, blank=True)
+    comment = models.TextField(blank=True, max_length=1000)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["submission", "user"],
+                name="one_feedback_per_user_per_submission",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["response", "created_at"]),
+        ]

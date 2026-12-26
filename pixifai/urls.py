@@ -10,12 +10,14 @@ from rest_framework_simplejwt.views import (
 )
 
 from accounts.views import PixifAITokenObtainPairView, home_view, signin_view
+from detection.analytics import analytics_dashboard
 
 urlpatterns = [
     path('', home_view, name='home'),
     path('signin/', signin_view, name='signin'),
     path('login/', RedirectView.as_view(pattern_name='signin', permanent=False), name='login'),
     path('admin/', admin.site.urls),
+    path('analytics/', analytics_dashboard, name='analytics-dashboard'),
     path('api/', include('detection.urls')),
     path('api/', include('legalmap.urls')),
     path('api/accounts/', include('accounts.urls')),
